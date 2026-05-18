@@ -25,7 +25,7 @@ struct PGNParser;
 /// * `Ok(Vec<Game>)` - A vector of [Game] structs with the parsed PGNs
 /// * `Err(PGNError)` - A [PGNError] with the reason why the PGN string could not be parsed
 ///
-pub fn parse_multiple_pgn<T: Variant + VariantBuilder>(input: &str) -> Result<Vec<T>, PGNError> {
+pub fn parse_multiple_pgn<T: Variant>(input: &str) -> Result<Vec<T>, PGNError> {
     let pair = PGNParser::parse(Rule::pgn_file, input)
         .map_err(|e| PGNError::InvalidPgn(e.to_string()))?
         .next()
@@ -65,8 +65,7 @@ pub fn parse_multiple_pgn<T: Variant + VariantBuilder>(input: &str) -> Result<Ve
 /// * `Ok(Game)` - A Game struct with the parsed PGN
 /// * `Err(PgnError)` - An error with the reason why the PGN could not be parsed
 ///
-/// pub fn parse_pgn<T: Variant + VariantBuilder>(input: &str) -> Result<T, PGNError> {
-pub fn parse_pgn<T: Variant + VariantBuilder>(input: &str) -> Result<T, PGNError> {
+pub fn parse_pgn<T: Variant>(input: &str) -> Result<T, PGNError> {
     let pair = PGNParser::parse(Rule::pgn, input)
         .map_err(|_| PGNError::InvalidPgn(input.to_string()))?
         .next()

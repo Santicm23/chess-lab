@@ -186,31 +186,24 @@ impl Board {
         if self.is_ocupied(sqr) {
             return Err(SquareOccupiedError::new(sqr.clone()));
         }
+
         let bit = sqr.to_bitboard();
-        match piece.piece_type {
-            PieceType::Pawn => match piece.color {
-                Color::White => self.wpawns |= bit,
-                Color::Black => self.bpawns |= bit,
+        match piece.color {
+            Color::White => match piece.piece_type {
+                PieceType::Pawn => self.wpawns |= bit,
+                PieceType::Knight => self.wknights |= bit,
+                PieceType::Bishop => self.wbishops |= bit,
+                PieceType::Rook => self.wrooks |= bit,
+                PieceType::Queen => self.wqueens |= bit,
+                PieceType::King => self.wkings |= bit,
             },
-            PieceType::Knight => match piece.color {
-                Color::White => self.wknights |= bit,
-                Color::Black => self.bknights |= bit,
-            },
-            PieceType::Bishop => match piece.color {
-                Color::White => self.wbishops |= bit,
-                Color::Black => self.bbishops |= bit,
-            },
-            PieceType::Rook => match piece.color {
-                Color::White => self.wrooks |= bit,
-                Color::Black => self.brooks |= bit,
-            },
-            PieceType::Queen => match piece.color {
-                Color::White => self.wqueens |= bit,
-                Color::Black => self.bqueens |= bit,
-            },
-            PieceType::King => match piece.color {
-                Color::White => self.wkings |= bit,
-                Color::Black => self.bkings |= bit,
+            Color::Black => match piece.piece_type {
+                PieceType::Pawn => self.bpawns |= bit,
+                PieceType::Knight => self.bknights |= bit,
+                PieceType::Bishop => self.bbishops |= bit,
+                PieceType::Rook => self.brooks |= bit,
+                PieceType::Queen => self.bqueens |= bit,
+                PieceType::King => self.bkings |= bit,
             },
         }
         Ok(())
@@ -232,30 +225,22 @@ impl Board {
         };
 
         let bit = sqr.to_bitboard();
-        match piece.piece_type {
-            PieceType::Pawn => match piece.color {
-                Color::White => self.wpawns &= !bit,
-                Color::Black => self.bpawns &= !bit,
+        match piece.color {
+            Color::White => match piece.piece_type {
+                PieceType::Pawn => self.wpawns &= !bit,
+                PieceType::Knight => self.wknights &= !bit,
+                PieceType::Bishop => self.wbishops &= !bit,
+                PieceType::Rook => self.wrooks &= !bit,
+                PieceType::Queen => self.wqueens &= !bit,
+                PieceType::King => self.wkings &= !bit,
             },
-            PieceType::Knight => match piece.color {
-                Color::White => self.wknights &= !bit,
-                Color::Black => self.bknights &= !bit,
-            },
-            PieceType::Bishop => match piece.color {
-                Color::White => self.wbishops &= !bit,
-                Color::Black => self.bbishops &= !bit,
-            },
-            PieceType::Rook => match piece.color {
-                Color::White => self.wrooks &= !bit,
-                Color::Black => self.brooks &= !bit,
-            },
-            PieceType::Queen => match piece.color {
-                Color::White => self.wqueens &= !bit,
-                Color::Black => self.bqueens &= !bit,
-            },
-            PieceType::King => match piece.color {
-                Color::White => self.wkings &= !bit,
-                Color::Black => self.bkings &= !bit,
+            Color::Black => match piece.piece_type {
+                PieceType::Pawn => self.bpawns &= !bit,
+                PieceType::Knight => self.bknights &= !bit,
+                PieceType::Bishop => self.bbishops &= !bit,
+                PieceType::Rook => self.brooks &= !bit,
+                PieceType::Queen => self.bqueens &= !bit,
+                PieceType::King => self.bkings &= !bit,
             },
         }
         Ok(piece)
@@ -272,30 +257,22 @@ impl Board {
     ///
     pub fn find(&self, piece_type: PieceType, color: Color) -> Vec<Square> {
         let bitboard;
-        match piece_type {
-            PieceType::Pawn => match color {
-                Color::White => bitboard = self.wpawns,
-                Color::Black => bitboard = self.bpawns,
+        match color {
+            Color::White => match piece_type {
+                PieceType::Pawn => bitboard = self.wpawns,
+                PieceType::Knight => bitboard = self.wknights,
+                PieceType::Bishop => bitboard = self.wbishops,
+                PieceType::Rook => bitboard = self.wrooks,
+                PieceType::Queen => bitboard = self.wqueens,
+                PieceType::King => bitboard = self.wkings,
             },
-            PieceType::Knight => match color {
-                Color::White => bitboard = self.wknights,
-                Color::Black => bitboard = self.bknights,
-            },
-            PieceType::Bishop => match color {
-                Color::White => bitboard = self.wbishops,
-                Color::Black => bitboard = self.bbishops,
-            },
-            PieceType::Rook => match color {
-                Color::White => bitboard = self.wrooks,
-                Color::Black => bitboard = self.brooks,
-            },
-            PieceType::Queen => match color {
-                Color::White => bitboard = self.wqueens,
-                Color::Black => bitboard = self.bqueens,
-            },
-            PieceType::King => match color {
-                Color::White => bitboard = self.wkings,
-                Color::Black => bitboard = self.bkings,
+            Color::Black => match piece_type {
+                PieceType::Pawn => bitboard = self.bpawns,
+                PieceType::Knight => bitboard = self.bknights,
+                PieceType::Bishop => bitboard = self.bbishops,
+                PieceType::Rook => bitboard = self.brooks,
+                PieceType::Queen => bitboard = self.bqueens,
+                PieceType::King => bitboard = self.bkings,
             },
         }
         Square::from_bitboard(bitboard)
@@ -310,14 +287,25 @@ impl Board {
     /// A vector of squares of the pieces
     ///
     pub fn find_all(&self, color: Color) -> Vec<Square> {
-        let mut pieces = Vec::new();
-        pieces.append(&mut self.find(PieceType::Pawn, color));
-        pieces.append(&mut self.find(PieceType::Knight, color));
-        pieces.append(&mut self.find(PieceType::Bishop, color));
-        pieces.append(&mut self.find(PieceType::Rook, color));
-        pieces.append(&mut self.find(PieceType::Queen, color));
-        pieces.append(&mut self.find(PieceType::King, color));
-        pieces
+        let bitboard = match color {
+            Color::White => {
+                self.wpawns
+                    | self.wknights
+                    | self.wbishops
+                    | self.wrooks
+                    | self.wqueens
+                    | self.wkings
+            }
+            Color::Black => {
+                self.bpawns
+                    | self.bknights
+                    | self.bbishops
+                    | self.brooks
+                    | self.bqueens
+                    | self.bkings
+            }
+        };
+        Square::from_bitboard(bitboard)
     }
 
     /// Moves a piece from one square to another
@@ -423,16 +411,16 @@ impl Board {
             .get_piece(start_sqr)
             .ok_or(SquareEmptyError::new(start_sqr.clone()))?;
 
-        if piece_movement(&piece, start_sqr, end_sqr) {
-            return match piece.piece_type {
-                PieceType::Pawn => Ok(diagonal_movement(start_sqr, end_sqr)),
-                PieceType::Knight | PieceType::King => Ok(true),
-                PieceType::Bishop | PieceType::Rook | PieceType::Queen => {
-                    Ok(!self.piece_between(start_sqr, end_sqr).unwrap()) // safe unwrap (depends on piece_movement)
-                }
-            };
+        if !piece_movement(&piece, start_sqr, end_sqr) {
+            return Ok(false);
         }
-        Ok(false)
+        Ok(match piece.piece_type {
+            PieceType::Pawn => diagonal_movement(start_sqr, end_sqr),
+            PieceType::Knight | PieceType::King => true,
+            PieceType::Bishop | PieceType::Rook | PieceType::Queen => {
+                !self.piece_between(start_sqr, end_sqr).unwrap() // safe unwrap (depends on piece_movement)
+            }
+        })
     }
 
     /// Checks if there is a piece between two squares
@@ -448,8 +436,7 @@ impl Board {
     pub fn piece_between(&self, from: &Square, to: &Square) -> Result<bool, SquareBetweenError> {
         if !linear_movement(from, to) && !diagonal_movement(from, to) {
             return Err(SquareBetweenError::from(UnalignedSquaresError::new(
-                from.clone(),
-                to.clone(),
+                *from, *to,
             )));
         }
 
@@ -469,34 +456,77 @@ impl Board {
     }
 }
 
+pub struct BoardIter<'a> {
+    board: &'a Board,
+    idx: u8,
+}
+
+impl<'a> BoardIter<'a> {
+    pub fn new(board: &'a Board) -> Self {
+        Self { board, idx: 0 }
+    }
+}
+
+impl<'a> Iterator for BoardIter<'a> {
+    type Item = (Square, Option<Piece>);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.idx >= 64 {
+            return None;
+        }
+
+        let rank = 7 - (self.idx / 8);
+        let file = self.idx % 8;
+        self.idx += 1;
+
+        let sqr = Square { file, rank };
+        let piece = self.board.get_piece(&sqr);
+
+        Some((sqr, piece))
+    }
+}
+
+impl<'a> IntoIterator for &'a Board {
+    type Item = (Square, Option<Piece>);
+    type IntoIter = BoardIter<'a>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        BoardIter::new(self)
+    }
+}
+
 impl Display for Board {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut board = String::new();
-        for rank in (0..8).rev() {
-            let mut empty = 0;
-            for file in 0..8 {
-                let sqr = Square::new(file, rank).unwrap(); // safe unwrap
-                let piece = self.get_piece(&sqr);
-                match piece {
-                    None => {
-                        empty += 1;
-                    }
-                    Some(piece) => {
-                        if empty > 0 {
-                            board.push_str(&empty.to_string());
-                            empty = 0;
-                        }
-                        board.push_str(&piece.to_string());
-                    }
+        let mut current_rank = 7;
+        let mut empty = 0;
+
+        for (sqr, piece) in self {
+            if sqr.rank != current_rank {
+                if empty > 0 {
+                    board.push_str(&empty.to_string());
+                    empty = 0;
                 }
-            }
-            if empty > 0 {
-                board.push_str(&empty.to_string());
-            }
-            if rank > 0 {
                 board.push('/');
+                current_rank = sqr.rank;
+            }
+
+            match piece {
+                Some(piece) => {
+                    if empty > 0 {
+                        board.push_str(&empty.to_string());
+                        empty = 0;
+                    }
+                    board.push_str(&piece.to_string());
+                }
+                None => empty += 1,
             }
         }
+
+        if empty > 0 {
+            board.push_str(&empty.to_string());
+        }
+
         write!(f, "{}", board)
     }
 }

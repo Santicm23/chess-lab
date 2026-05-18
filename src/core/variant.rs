@@ -10,7 +10,7 @@ use super::{Color, GameStatus, Square};
 ///
 /// A chess variant is a game that is derived from chess, but has different rules.
 ///
-pub trait Variant {
+pub trait Variant: VariantBuilder {
     /// Moves a piece on the board.
     ///
     /// # Arguments

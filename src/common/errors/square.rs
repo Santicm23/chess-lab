@@ -200,7 +200,7 @@ mod tests {
         let error = SquareInvalidError::new(square_str.clone());
 
         assert_eq!(error.square_str, square_str);
-        assert_eq!(format!("{}", error), "Invalid Square: abc");
+        assert_eq!(format!("{}", error), "Invalid square: abc");
     }
 
     #[test]

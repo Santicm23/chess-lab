@@ -1,5 +1,5 @@
 [package]
-name = "fen-macro"
+name = "chess-lab-macros"
 version = "0.1.0"
 edition = "2024"
 
