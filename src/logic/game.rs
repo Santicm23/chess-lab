@@ -8,7 +8,7 @@ use crate::{
         PieceType, Square, WinReason,
     },
     errors::{FenError, MoveError},
-    parsing::fen::parse_fen,
+    parsing::{fen::parse_fen, square},
 };
 
 use super::board::Board;
@@ -502,11 +502,12 @@ impl Game {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{PieceType, Square};
+    /// use chess_lab::core::PieceType;
+    /// use chess_lab::parsing::square;
     /// use chess_lab::logic::Game;
     ///
     /// let game = Game::default();
-    /// let piece = game.get_piece_at(Square::from_string("e2").unwrap()).unwrap();
+    /// let piece = game.get_piece_at(square!("e2")).unwrap();
     /// assert_eq!(piece.piece_type, PieceType::Pawn);
     /// ```
     ///
@@ -623,9 +624,9 @@ impl Game {
                 }
                 castle_side = CastleType::KingSide;
                 end_sqr = if self.is_white_turn {
-                    Square::from_string("g1").unwrap()
+                    square!("g1")
                 } else {
-                    Square::from_string("g8").unwrap()
+                    square!("g8")
                 };
             } else if move_str == "O-O-O" {
                 if (self.castling_rights & 0b0100 == 0 || !self.is_white_turn)
@@ -636,9 +637,9 @@ impl Game {
                 castle_side = CastleType::QueenSide;
 
                 end_sqr = if self.is_white_turn {
-                    Square::from_string("c1").unwrap()
+                    square!("c1")
                 } else {
-                    Square::from_string("c8").unwrap()
+                    square!("c8")
                 };
             } else {
                 unreachable!()
@@ -854,11 +855,11 @@ impl Game {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     /// use chess_lab::logic::Game;
     ///
     /// let game = Game::default();
-    /// let legal_moves = game.get_legal_moves(Square::from_string("e2").unwrap());
+    /// let legal_moves = game.get_legal_moves(square!("e2"));
     /// assert_eq!(legal_moves.len(), 2);
     /// assert_eq!(legal_moves[0].to_string(), "e3");
     /// assert_eq!(legal_moves[1].to_string(), "e4");
@@ -1693,7 +1694,10 @@ impl fmt::Display for Game {
 #[cfg(test)]
 mod tests {
 
-    use crate::core::{Color, MoveType, PieceType, Square};
+    use crate::{
+        core::{Color, MoveType, PieceType, Square},
+        parsing::square,
+    };
 
     use super::*;
 
@@ -1877,11 +1881,11 @@ mod tests {
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 
-        let white_start = Square::from_string("e1").unwrap();
-        let black_start = Square::from_string("e8").unwrap();
+        let white_start = square!("e1");
+        let black_start = square!("e8");
 
-        let white_end = Square::from_string("g1").unwrap();
-        let black_end = Square::from_string("g8").unwrap();
+        let white_end = square!("g1");
+        let black_end = square!("g8");
 
         assert!(!game.is_castle_legal(
             &white_king,
@@ -1904,11 +1908,11 @@ mod tests {
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 
-        let white_start = Square::from_string("e1").unwrap();
-        let black_start = Square::from_string("e8").unwrap();
+        let white_start = square!("e1");
+        let black_start = square!("e8");
 
-        let white_end = Square::from_string("c1").unwrap();
-        let black_end = Square::from_string("c8").unwrap();
+        let white_end = square!("c1");
+        let black_end = square!("c8");
 
         assert!(!game.is_castle_legal(
             &white_king,
@@ -1930,8 +1934,8 @@ mod tests {
 
         assert!(!game.is_legal(
             &Piece::new(Color::White, PieceType::Pawn),
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("e4").unwrap(),
+            &square!("e2"),
+            &square!("e4"),
             &MoveType::Normal {
                 capture: false,
                 promotion: Some(PieceType::Queen)
@@ -1944,8 +1948,8 @@ mod tests {
         let game = Game::default();
         assert!(!game.is_legal(
             &Piece::new(Color::White, PieceType::Knight),
-            &Square::from_string("e1").unwrap(),
-            &Square::from_string("e1").unwrap(),
+            &square!("e1"),
+            &square!("e1"),
             &MoveType::Castle {
                 side: CastleType::KingSide,
             },
@@ -2039,57 +2043,45 @@ mod tests {
     #[test]
     fn test_get_piece_at() {
         let game = Game::default();
-        let piece = game
-            .get_piece_at(Square::from_string("e2").unwrap())
-            .unwrap();
+        let piece = game.get_piece_at(square!("e2")).unwrap();
         assert_eq!(piece.piece_type, PieceType::Pawn);
         assert_eq!(piece.color, Color::White);
 
-        assert!(game
-            .get_piece_at(Square::from_string("e4").unwrap())
-            .is_none());
+        assert!(game.get_piece_at(square!("e4")).is_none());
     }
 
     #[test]
     fn test_get_legal_moves() {
         let mut game = Game::default();
-        let legal_moves = game.get_legal_moves(Square::from_string("e2").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e2"));
 
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("e3").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("e4").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e3")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e4")));
 
-        let legal_moves = game.get_legal_moves(Square::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 0);
 
         game.move_piece("e4").unwrap();
 
-        let legal_moves = game.get_legal_moves(Square::from_string("e7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e7"));
 
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("e6").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("e5").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e6")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e5")));
     }
 
     #[test]
     fn test_get_legal_moves_no_piece() {
         let game = Game::default();
-        let legal_moves = game.get_legal_moves(Square::from_string("e4").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e4"));
         assert_eq!(legal_moves.len(), 0);
     }
 
     #[test]
     fn test_get_legal_moves_oposite_color() {
         let game = Game::default();
-        let legal_moves = game.get_legal_moves(Square::from_string("e7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e7"));
         assert_eq!(legal_moves.len(), 0);
     }
 
@@ -2103,7 +2095,7 @@ mod tests {
         game.move_piece("Bb5").unwrap();
         game.move_piece("a6").unwrap();
 
-        let legal_moves = game.get_legal_moves(Square::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 3);
         assert!(legal_moves.iter().any(|mov| matches!(
             mov.move_type,
@@ -2125,7 +2117,7 @@ mod tests {
         game.move_piece("Qd2").unwrap();
         game.move_piece("Qd7").unwrap();
 
-        let legal_moves = game.get_legal_moves(Square::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 2);
         assert!(legal_moves.iter().any(|mov| matches!(
             mov.move_type,
@@ -2146,14 +2138,10 @@ mod tests {
         game.move_piece("e5").unwrap();
         game.move_piece("f5").unwrap();
 
-        let legal_moves = game.get_legal_moves(Square::from_string("e5").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e5"));
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("e6").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Square::from_string("f6").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e6")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("f6")));
     }
 
     #[test]
@@ -2168,14 +2156,11 @@ mod tests {
         game.move_piece("cxb7").unwrap();
         game.move_piece("a5").unwrap();
 
-        let legal_moves = game.get_legal_moves(Square::from_string("b7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("b7"));
         assert_eq!(legal_moves.len(), 2);
         assert_eq!(
             legal_moves.iter().map(|v| v.to).collect::<Vec<Square>>(),
-            vec![
-                Square::from_string("a8").unwrap(),
-                Square::from_string("c8").unwrap()
-            ]
+            vec![square!("a8"), square!("c8")]
         );
         assert!(matches!(
             legal_moves[0].move_type,
@@ -2594,22 +2579,22 @@ mod tests {
         let mut game = Game::default();
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::KingSide),
-            Some(Square::from_string("h1").unwrap())
+            Some(square!("h1"))
         );
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::QueenSide),
-            Some(Square::from_string("a1").unwrap())
+            Some(square!("a1"))
         );
 
         game.move_piece("e4").unwrap();
 
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::KingSide),
-            Some(Square::from_string("h8").unwrap())
+            Some(square!("h8"))
         );
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::QueenSide),
-            Some(Square::from_string("a8").unwrap())
+            Some(square!("a8"))
         );
     }
 
@@ -2626,11 +2611,11 @@ mod tests {
 
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::KingSide),
-            Some(Square::from_string("h8").unwrap())
+            Some(square!("h8"))
         );
         assert_eq!(
             game.get_castle_rook_sqr(CastleType::QueenSide),
-            Some(Square::from_string("a8").unwrap())
+            Some(square!("a8"))
         );
 
         game.move_piece("O-O").unwrap();
@@ -2785,7 +2770,7 @@ mod tests {
                 PieceType::Knight,
                 Color::White,
                 (Some(1), None),
-                &Square::from_string("d2").unwrap(),
+                &square!("d2"),
                 &MoveType::Normal {
                     capture: false,
                     promotion: None

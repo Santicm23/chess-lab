@@ -1,5 +1,3 @@
-use rand::Rng;
-
 use crate::{
     core::{Color, GameStatus, Move, Piece, Square, Variant, VariantBuilder},
     errors::{Chess960SPIDError, FenError, MoveError, PGNError},
@@ -61,7 +59,7 @@ impl Default for Chess960 {
     /// ```
     ///
     fn default() -> Chess960 {
-        let spid: u16 = rand::thread_rng().gen_range(0..960);
+        let spid: u16 = rand::random_range(0..960);
 
         Chess960::from_spid(spid).unwrap()
     }
@@ -301,10 +299,10 @@ impl Variant for Chess960 {
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::Chess960;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
     /// let variant = Chess960::default();
-    /// let piece = variant.get_piece_at(Square::from_string("e2").unwrap());
+    /// let piece = variant.get_piece_at(square!("e2"));
     /// assert!(piece.is_some());
     /// assert_eq!(piece.unwrap().to_string(), "P");
     /// ```
@@ -325,10 +323,10 @@ impl Variant for Chess960 {
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::Chess960;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
     /// let variant = Chess960::default();
-    /// let legal_moves = variant.get_legal_moves(Square::from_string("e2").unwrap());
+    /// let legal_moves = variant.get_legal_moves(square!("e2"));
     /// assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     /// ```
     ///
@@ -591,7 +589,7 @@ impl Variant for Chess960 {
 
 #[cfg(test)]
 mod tests {
-    use crate::core::WinReason;
+    use crate::{core::WinReason, parsing::square};
 
     use super::*;
 
@@ -686,7 +684,7 @@ mod tests {
     fn test_get_piece_at() {
         let variant =
             Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
-        let piece = variant.get_piece_at(Square::from_string("e2").unwrap());
+        let piece = variant.get_piece_at(square!("e2"));
         assert!(piece.is_some());
         assert_eq!(piece.unwrap().to_string(), "P");
     }
@@ -695,7 +693,7 @@ mod tests {
     fn test_get_legal_moves() {
         let variant =
             Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
-        let legal_moves = variant.get_legal_moves(Square::from_string("e2").unwrap());
+        let legal_moves = variant.get_legal_moves(square!("e2"));
         assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     }
 

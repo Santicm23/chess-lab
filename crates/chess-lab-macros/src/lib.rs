@@ -1,6 +1,23 @@
+use chess_lab_parsing::parse_square;
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{LitStr, parse_macro_input};
+
+#[proc_macro]
+pub fn square(input: TokenStream) -> TokenStream {
+    let lit = parse_macro_input!(input as LitStr);
+    let value = lit.value();
+
+    match parse_square(&value) {
+        Ok((file, rank)) => quote! {
+            ::chess_lab::core::Square::new(#file, #rank).unwrap()
+        }
+        .into(),
+        Err(err) => syn::Error::new_spanned(lit, err.to_string())
+            .to_compile_error()
+            .into(),
+    }
+}
 
 #[proc_macro]
 pub fn fen(input: TokenStream) -> TokenStream {
@@ -43,7 +60,7 @@ fn validate_pieces(lit: &LitStr, placement: &str) -> syn::Result<()> {
         return Err(err(
             lit,
             format!(
-                "piece placement must have 8 ranks separated by '/', found {}",
+                "Piece placement must have 8 ranks separated by '/', found {}",
                 ranks.len()
             ),
         ));
@@ -74,7 +91,7 @@ fn validate_pieces(lit: &LitStr, placement: &str) -> syn::Result<()> {
                 _ => {
                     return Err(err(
                         lit,
-                        format!("invalid character '{ch}' in rank {rank_num} ('{rank}')"),
+                        format!("Invalid character '{ch}' in rank {rank_num} ('{rank}')"),
                     ));
                 }
             }
@@ -83,7 +100,7 @@ fn validate_pieces(lit: &LitStr, placement: &str) -> syn::Result<()> {
         if file_count != 8 {
             return Err(err(
                 lit,
-                format!("rank {rank_num} ('{rank}') has {file_count} squares, expected 8"),
+                format!("Rank {rank_num} ('{rank}') has {file_count} squares, expected 8"),
             ));
         }
     }
@@ -91,13 +108,13 @@ fn validate_pieces(lit: &LitStr, placement: &str) -> syn::Result<()> {
     if white_kings != 1 {
         return Err(err(
             lit,
-            format!("position must have exactly 1 white king ('K'), found {white_kings}"),
+            format!("Position must have exactly 1 white king ('K'), found {white_kings}"),
         ));
     }
     if black_kings != 1 {
         return Err(err(
             lit,
-            format!("position must have exactly 1 black king ('k'), found {black_kings}"),
+            format!("Position must have exactly 1 black king ('k'), found {black_kings}"),
         ));
     }
     Ok(())
@@ -108,7 +125,7 @@ fn validate_turn(lit: &LitStr, turn: &str) -> syn::Result<()> {
         "w" | "b" => Ok(()),
         _ => Err(err(
             lit,
-            format!("active color must be 'w' or 'b', got '{turn}'"),
+            format!("Active color must be 'w' or 'b', got '{turn}'"),
         )),
     }
 }
@@ -119,7 +136,7 @@ fn validate_castling(lit: &LitStr, castling: &str) -> syn::Result<()> {
     } else if castling.is_empty() {
         return Err(err(
             lit,
-            "castling rights cannot be empty — use '-' for no rights",
+            "Castling rights cannot be empty — use '-' for no rights",
         ));
     }
     // Must be some subset of KQkq in that order, no duplicates
@@ -131,14 +148,14 @@ fn validate_castling(lit: &LitStr, castling: &str) -> syn::Result<()> {
             Some(i) if seen[i] => {
                 return Err(err(
                     lit,
-                    format!("duplicate castling right '{ch}' in '{castling}'"),
+                    format!("Duplicate castling right '{ch}' in '{castling}'"),
                 ));
             }
             Some(i) => seen[i] = true,
             None => {
                 return Err(err(
                     lit,
-                    format!("invalid castling character '{ch}' — must be K, Q, k, q, or '-'"),
+                    format!("Invalid castling character '{ch}' — must be K, Q, k, q, or '-'"),
                 ));
             }
         }
@@ -161,14 +178,14 @@ fn validate_en_passant(lit: &LitStr, ep: &str) -> syn::Result<()> {
     if !('a'..='h').contains(&file) {
         return Err(err(
             lit,
-            format!("en passant file must be a–h, got '{file}'"),
+            format!("En passant file must be a–h, got '{file}'"),
         ));
     }
     // En passant can only be on rank 3 (black just moved) or rank 6 (white just moved)
     if rank != '3' && rank != '6' {
         return Err(err(
             lit,
-            format!("en passant rank must be 3 or 6, got '{rank}'"),
+            format!("En passant rank must be 3 or 6, got '{rank}'"),
         ));
     }
     Ok(())
@@ -178,11 +195,11 @@ fn validate_halfmove(lit: &LitStr, hm: &str) -> syn::Result<()> {
     match hm.parse::<u32>() {
         Ok(n) if n > 150 => Err(err(
             lit,
-            format!("halfmove clock is {n}, which exceeds 150 (the 75-move rule ceiling)"),
+            format!("Halfmove clock is {n}, which exceeds 150 (the 75-move rule ceiling)"),
         )),
         Err(_) => Err(err(
             lit,
-            format!("halfmove clock must be a non-negative integer, got '{hm}'"),
+            format!("Halfmove clock must be a non-negative integer, got '{hm}'"),
         )),
         Ok(_) => Ok(()),
     }
@@ -192,7 +209,7 @@ fn validate_fullmove(lit: &LitStr, fm: &str) -> syn::Result<()> {
     match fm.parse::<u32>() {
         Ok(0) | Err(_) => Err(err(
             lit,
-            "fullmove number must be a positive non-zero integer, got '{fm}'",
+            "Fullmove number must be a positive non-zero integer, got '{fm}'",
         )),
         Ok(_) => Ok(()),
     }

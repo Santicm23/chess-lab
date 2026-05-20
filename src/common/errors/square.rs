@@ -20,10 +20,10 @@ impl SquareOccupiedError {
     /// # Example
     /// ```
     /// # use chess_lab::errors::SquareOccupiedError;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let Square = Square::from_string("a1").unwrap();
-    /// let error = SquareOccupiedError::new(Square);
+    /// let sqr = square!("a1");
+    /// let error = SquareOccupiedError::new(sqr);
     /// ```
     ///
     pub fn new(sqr: Square) -> Self {
@@ -49,10 +49,10 @@ impl SquareEmptyError {
     /// # Example
     /// ```
     /// # use chess_lab::errors::SquareEmptyError;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let Square = Square::from_string("a1").unwrap();
-    /// let error = SquareEmptyError::new(Square);
+    /// let sqr = square!("a1");
+    /// let error = SquareEmptyError::new(sqr);
     /// ```
     ///
     pub fn new(sqr: Square) -> Self {
@@ -91,32 +91,6 @@ impl SquareOutOfRangeError {
     }
 }
 
-/// Error indicating that a [Square] is invalid
-///
-#[derive(Debug, PartialEq, Error)]
-#[error("Invalid square: {square_str}")]
-pub struct SquareInvalidError {
-    /// The string representation of the [Square] that is invali
-    pub square_str: String,
-}
-
-impl SquareInvalidError {
-    /// Creates a new [SquareInvalidError] with the given message
-    ///
-    /// # Arguments
-    /// * `message` - The message that describes the error
-    ///
-    /// # Example
-    /// ```
-    /// # use chess_lab::errors::SquareInvalidError;
-    /// let error = SquareInvalidError::new("Invalid Square".to_string());
-    /// ```
-    ///
-    pub fn new(square_str: String) -> Self {
-        SquareInvalidError { square_str }
-    }
-}
-
 /// Error indicating that two [Squares](Square) are not aligned
 ///
 #[derive(Debug, PartialEq, Error)]
@@ -132,18 +106,18 @@ impl UnalignedSquaresError {
     /// Creates a new [UnalignedSquaresError] with the given Squares
     ///
     /// # Arguments
-    /// * `Square1` - The first [Square] that is not aligned
-    /// * `Square2` - The second [Square] that is not aligned
+    /// * `sqr1` - The first [Square] that is not aligned
+    /// * `sqr2` - The second [Square] that is not aligned
     ///
     /// # Example
     /// ```
     /// # use chess_lab::errors::UnalignedSquaresError;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let Square1 = Square::from_string("a1").unwrap();
-    /// let Square2 = Square::from_string("b3").unwrap();
+    /// let sqr1 = square!("a1");
+    /// let sqr2 = square!("b3");
     ///
-    /// let error = UnalignedSquaresError::new(Square1, Square2);
+    /// let error = UnalignedSquaresError::new(sqr1, sqr2);
     /// ```
     ///
     pub fn new(sqr1: Square, sqr2: Square) -> Self {
@@ -163,11 +137,13 @@ pub enum SquareBetweenError {
 
 #[cfg(test)]
 mod tests {
+    use crate::parsing::square;
+
     use super::*;
 
     #[test]
     fn test_square_occupied_error() {
-        let sqr = Square::from_string("a1").unwrap();
+        let sqr = square!("a1");
         let error = SquareOccupiedError::new(sqr);
 
         assert_eq!(error.sqr, sqr);
@@ -176,7 +152,7 @@ mod tests {
 
     #[test]
     fn test_square_empty_error() {
-        let sqr = Square::from_string("a1").unwrap();
+        let sqr = square!("a1");
         let error = SquareEmptyError::new(sqr);
 
         assert_eq!(error.sqr, sqr);
@@ -195,18 +171,9 @@ mod tests {
     }
 
     #[test]
-    fn test_square_invalid_error() {
-        let square_str = "abc".to_string();
-        let error = SquareInvalidError::new(square_str.clone());
-
-        assert_eq!(error.square_str, square_str);
-        assert_eq!(format!("{}", error), "Invalid square: abc");
-    }
-
-    #[test]
     fn test_unaligned_squares_error() {
-        let sqr1 = Square::from_string("a1").unwrap();
-        let sqr2 = Square::from_string("b3").unwrap();
+        let sqr1 = square!("a1");
+        let sqr2 = square!("b3");
         let error = UnalignedSquaresError { sqr1, sqr2 };
 
         assert_eq!(error.sqr1, sqr1);

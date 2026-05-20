@@ -237,6 +237,8 @@ pub fn parse_minified_fen(fen: &str) -> Result<Board, FenError> {
 
 #[cfg(test)]
 mod tests {
+    use crate::parsing::square;
+
     use super::*;
 
     #[test]
@@ -301,7 +303,7 @@ mod tests {
             game.fen(),
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1"
         );
-        assert_eq!(game.en_passant, Some(Square::from_string("e3").unwrap()));
+        assert_eq!(game.en_passant, Some(square!("e3")));
     }
 
     #[test]

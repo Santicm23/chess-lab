@@ -534,7 +534,10 @@ impl Display for Board {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::{Color, Piece, PieceType, Square};
+    use crate::{
+        core::{Color, Piece, PieceType, Square},
+        parsing::square,
+    };
 
     #[test]
     fn test_default() {
@@ -643,10 +646,10 @@ mod tests {
     fn test_is_attacked() {
         let board = Board::default();
 
-        let sqr = Square::from_string("e3").unwrap();
+        let sqr = square!("e3");
         assert!(board.is_attacked(sqr, Color::White));
 
-        let sqr = Square::from_string("e4").unwrap();
+        let sqr = square!("e4");
         assert!(!board.is_attacked(sqr, Color::White));
     }
 

@@ -1,6 +1,8 @@
 use std::{fmt::Display, ops};
 
-use crate::errors::{SquareInvalidError, SquareOutOfRangeError};
+use chess_lab_parsing::{errors::ParsingSquareError, parse_square};
+
+use crate::errors::SquareOutOfRangeError;
 
 /// Represents a square of the board.
 /// The square is the coordinates in a chess board, composed by file and rank.
@@ -8,12 +10,13 @@ use crate::errors::{SquareInvalidError, SquareOutOfRangeError};
 /// # Examples
 /// ```
 /// use chess_lab::core::Square;
+/// use chess_lab::parsing::square;
 ///
 /// let sqr = Square::new(0, 0).unwrap();
 ///
 /// assert_eq!(sqr.to_string(), "a1");
 ///
-/// let sqr = Square::from_string("a1").unwrap();
+/// let sqr = square!("a1");
 ///
 /// assert_eq!(sqr.file, 0);
 /// assert_eq!(sqr.rank, 0);
@@ -66,22 +69,17 @@ impl Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr = Square::from_string("a1").unwrap();
+    /// let sqr = square!("a1");
     ///
     /// assert_eq!(sqr.file, 0);
     /// assert_eq!(sqr.rank, 0);
     /// ```
     ///
-    pub fn from_string(s: &str) -> Result<Square, SquareInvalidError> {
-        if s.len() != 2 {
-            return Err(SquareInvalidError::new(s.to_string()));
-        }
-
-        let file = s.chars().nth(0).unwrap() as u8 - 'a' as u8;
-        let rank = s.chars().nth(1).unwrap() as u8 - '1' as u8;
-        Square::new(file, rank).map_err(|_| SquareInvalidError::new(s.to_string()))
+    pub fn from_string(s: &str) -> Result<Square, ParsingSquareError> {
+        let (file, rank) = parse_square(s)?;
+        Ok(Square::new(file, rank).unwrap())
     }
 
     /// Converts the square to a bitboard
@@ -265,6 +263,8 @@ impl Display for Square {
 
 #[cfg(test)]
 mod tests {
+    use crate::parsing::square;
+
     use super::*;
 
     #[test]
@@ -273,10 +273,10 @@ mod tests {
         assert_eq!(sqr.to_string(), "a1");
         let sqr = Square::new(7, 7).unwrap();
         assert_eq!(sqr.to_string(), "h8");
-        let sqr = Square::from_string("a1").unwrap();
+        let sqr = square!("a1");
         assert_eq!(sqr.file, 0);
         assert_eq!(sqr.rank, 0);
-        let sqr = Square::from_string("h8").unwrap();
+        let sqr = square!("h8");
         assert_eq!(sqr.file, 7);
         assert_eq!(sqr.rank, 7);
     }

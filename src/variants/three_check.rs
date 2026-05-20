@@ -312,10 +312,10 @@ impl Variant for ThreeCheckChess {
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::ThreeCheckChess;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
     /// let game = ThreeCheckChess::default();
-    /// let piece = game.get_piece_at(Square::from_string("e2").unwrap());
+    /// let piece = game.get_piece_at(square!("e2"));
     /// assert!(piece.is_some());
     /// assert_eq!(piece.unwrap().to_string(), "P");
     /// ```
@@ -336,10 +336,10 @@ impl Variant for ThreeCheckChess {
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::ThreeCheckChess;
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
     /// let game = ThreeCheckChess::default();
-    /// let legal_moves = game.get_legal_moves(Square::from_string("e2").unwrap());
+    /// let legal_moves = game.get_legal_moves(square!("e2"));
     /// assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     /// ```
     ///
@@ -611,7 +611,7 @@ impl Variant for ThreeCheckChess {
 
 #[cfg(test)]
 mod tests {
-    use crate::core::DrawReason;
+    use crate::{core::DrawReason, parsing::square};
 
     use super::*;
 
@@ -681,7 +681,7 @@ mod tests {
     #[test]
     fn test_get_piece_at() {
         let variant = ThreeCheckChess::default();
-        let piece = variant.get_piece_at(Square::from_string("e2").unwrap());
+        let piece = variant.get_piece_at(square!("e2"));
         assert!(piece.is_some());
         assert_eq!(piece.unwrap().to_string(), "P");
     }
@@ -689,7 +689,7 @@ mod tests {
     #[test]
     fn test_get_legal_moves() {
         let variant = ThreeCheckChess::default();
-        let legal_moves = variant.get_legal_moves(Square::from_string("e2").unwrap());
+        let legal_moves = variant.get_legal_moves(square!("e2"));
         assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
         assert!(legal_moves.iter().any(|m| m.to_string() == "e3"));
     }

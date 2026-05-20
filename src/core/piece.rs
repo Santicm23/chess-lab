@@ -330,7 +330,10 @@ pub fn piece_movement(piece: &Piece, start_sqr: &Square, end_sqr: &Square) -> bo
 
 #[cfg(test)]
 mod tests {
-    use crate::core::{Color, PieceType, Square};
+    use crate::{
+        core::{Color, PieceType},
+        parsing::square,
+    };
 
     use super::*;
 
@@ -365,527 +368,147 @@ mod tests {
 
     #[test]
     fn test_pawn_movement() {
-        assert!(pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("e3").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("f3").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("e6").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("d6").unwrap()
-        ));
-        assert!(pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("f6").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::White,
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("d4").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::White,
-            &Square::from_string("e2").unwrap(),
-            &Square::from_string("f4").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::Black,
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("d5").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::Black,
-            &Square::from_string("e7").unwrap(),
-            &Square::from_string("f5").unwrap()
-        ));
-        assert!(!pawn_movement(
-            Color::Black,
-            &Square::from_string("a6").unwrap(),
-            &Square::from_string("b7").unwrap()
-        ));
+        assert!(pawn_movement(Color::White, &square!("e2"), &square!("e3")));
+        assert!(pawn_movement(Color::White, &square!("e2"), &square!("e4")));
+        assert!(pawn_movement(Color::White, &square!("e2"), &square!("d3")));
+        assert!(pawn_movement(Color::White, &square!("e2"), &square!("f3")));
+        assert!(pawn_movement(Color::Black, &square!("e7"), &square!("e6")));
+        assert!(pawn_movement(Color::Black, &square!("e7"), &square!("e5")));
+        assert!(pawn_movement(Color::Black, &square!("e7"), &square!("d6")));
+        assert!(pawn_movement(Color::Black, &square!("e7"), &square!("f6")));
+        assert!(!pawn_movement(Color::White, &square!("e4"), &square!("e4")));
+        assert!(!pawn_movement(Color::White, &square!("e2"), &square!("e5")));
+        assert!(!pawn_movement(Color::White, &square!("e2"), &square!("d4")));
+        assert!(!pawn_movement(Color::White, &square!("e2"), &square!("f4")));
+        assert!(!pawn_movement(Color::Black, &square!("e4"), &square!("e4")));
+        assert!(!pawn_movement(Color::Black, &square!("e7"), &square!("e4")));
+        assert!(!pawn_movement(Color::Black, &square!("e7"), &square!("d5")));
+        assert!(!pawn_movement(Color::Black, &square!("e7"), &square!("f5")));
+        assert!(!pawn_movement(Color::Black, &square!("a6"), &square!("b7")));
     }
 
     #[test]
     fn test_knight_movement() {
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f6").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g5").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g3").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f2").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d2").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c3").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c5").unwrap()
-        ));
-        assert!(knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d6").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e6").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g6").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g4").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f3").unwrap()
-        ));
-        assert!(!knight_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
+        assert!(knight_movement(&square!("e4"), &square!("f6")));
+        assert!(knight_movement(&square!("e4"), &square!("g5")));
+        assert!(knight_movement(&square!("e4"), &square!("g3")));
+        assert!(knight_movement(&square!("e4"), &square!("f2")));
+        assert!(knight_movement(&square!("e4"), &square!("d2")));
+        assert!(knight_movement(&square!("e4"), &square!("c3")));
+        assert!(knight_movement(&square!("e4"), &square!("c5")));
+        assert!(knight_movement(&square!("e4"), &square!("d6")));
+        assert!(!knight_movement(&square!("e4"), &square!("e4")));
+        assert!(!knight_movement(&square!("e4"), &square!("e6")));
+        assert!(!knight_movement(&square!("e4"), &square!("g6")));
+        assert!(!knight_movement(&square!("e4"), &square!("g4")));
+        assert!(!knight_movement(&square!("e4"), &square!("f3")));
+        assert!(!knight_movement(&square!("e4"), &square!("d3")));
     }
 
     #[test]
     fn test_bishop_movement() {
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f5").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g6").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h7").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f3").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g2").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h1").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c2").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b1").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d5").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c6").unwrap()
-        ));
-        assert!(bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b7").unwrap()
-        ));
-        assert!(!bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(!bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f6").unwrap()
-        ));
-        assert!(!bishop_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g7").unwrap()
-        ));
+        assert!(bishop_movement(&square!("e4"), &square!("f5")));
+        assert!(bishop_movement(&square!("e4"), &square!("g6")));
+        assert!(bishop_movement(&square!("e4"), &square!("h7")));
+        assert!(bishop_movement(&square!("e4"), &square!("f3")));
+        assert!(bishop_movement(&square!("e4"), &square!("g2")));
+        assert!(bishop_movement(&square!("e4"), &square!("h1")));
+        assert!(bishop_movement(&square!("e4"), &square!("d3")));
+        assert!(bishop_movement(&square!("e4"), &square!("c2")));
+        assert!(bishop_movement(&square!("e4"), &square!("b1")));
+        assert!(bishop_movement(&square!("e4"), &square!("d5")));
+        assert!(bishop_movement(&square!("e4"), &square!("c6")));
+        assert!(bishop_movement(&square!("e4"), &square!("b7")));
+        assert!(!bishop_movement(&square!("e4"), &square!("e4")));
+        assert!(!bishop_movement(&square!("e4"), &square!("e5")));
+        assert!(!bishop_movement(&square!("e4"), &square!("f6")));
+        assert!(!bishop_movement(&square!("e4"), &square!("g7")));
     }
 
     #[test]
     fn test_rook_movement() {
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e6").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e7").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e8").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e3").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e2").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e1").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b4").unwrap()
-        ));
-        assert!(rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("a4").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f5").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g6").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h7").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c2").unwrap()
-        ));
-        assert!(!rook_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b1").unwrap()
-        ));
+        assert!(rook_movement(&square!("e4"), &square!("e5")));
+        assert!(rook_movement(&square!("e4"), &square!("e6")));
+        assert!(rook_movement(&square!("e4"), &square!("e7")));
+        assert!(rook_movement(&square!("e4"), &square!("e8")));
+        assert!(rook_movement(&square!("e4"), &square!("e3")));
+        assert!(rook_movement(&square!("e4"), &square!("e2")));
+        assert!(rook_movement(&square!("e4"), &square!("e1")));
+        assert!(rook_movement(&square!("e4"), &square!("f4")));
+        assert!(rook_movement(&square!("e4"), &square!("g4")));
+        assert!(rook_movement(&square!("e4"), &square!("h4")));
+        assert!(rook_movement(&square!("e4"), &square!("d4")));
+        assert!(rook_movement(&square!("e4"), &square!("c4")));
+        assert!(rook_movement(&square!("e4"), &square!("b4")));
+        assert!(rook_movement(&square!("e4"), &square!("a4")));
+        assert!(!rook_movement(&square!("e4"), &square!("e4")));
+        assert!(!rook_movement(&square!("e4"), &square!("f5")));
+        assert!(!rook_movement(&square!("e4"), &square!("g6")));
+        assert!(!rook_movement(&square!("e4"), &square!("h7")));
+        assert!(!rook_movement(&square!("e4"), &square!("d3")));
+        assert!(!rook_movement(&square!("e4"), &square!("c2")));
+        assert!(!rook_movement(&square!("e4"), &square!("b1")));
     }
 
     #[test]
     fn test_queen_movement() {
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f5").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g6").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h7").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f3").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g2").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h1").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c2").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b1").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d5").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c6").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b7").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e6").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e7").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e8").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e3").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e2").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e1").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("c4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("b4").unwrap()
-        ));
-        assert!(queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("a4").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d7").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d1").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f7").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f1").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g7").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g1").unwrap()
-        ));
-        assert!(!queen_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("h8").unwrap()
-        ));
+        assert!(queen_movement(&square!("e4"), &square!("f5")));
+        assert!(queen_movement(&square!("e4"), &square!("g6")));
+        assert!(queen_movement(&square!("e4"), &square!("h7")));
+        assert!(queen_movement(&square!("e4"), &square!("f3")));
+        assert!(queen_movement(&square!("e4"), &square!("g2")));
+        assert!(queen_movement(&square!("e4"), &square!("h1")));
+        assert!(queen_movement(&square!("e4"), &square!("d3")));
+        assert!(queen_movement(&square!("e4"), &square!("c2")));
+        assert!(queen_movement(&square!("e4"), &square!("b1")));
+        assert!(queen_movement(&square!("e4"), &square!("d5")));
+        assert!(queen_movement(&square!("e4"), &square!("c6")));
+        assert!(queen_movement(&square!("e4"), &square!("b7")));
+        assert!(queen_movement(&square!("e4"), &square!("e5")));
+        assert!(queen_movement(&square!("e4"), &square!("e6")));
+        assert!(queen_movement(&square!("e4"), &square!("e7")));
+        assert!(queen_movement(&square!("e4"), &square!("e8")));
+        assert!(queen_movement(&square!("e4"), &square!("e3")));
+        assert!(queen_movement(&square!("e4"), &square!("e2")));
+        assert!(queen_movement(&square!("e4"), &square!("e1")));
+        assert!(queen_movement(&square!("e4"), &square!("f4")));
+        assert!(queen_movement(&square!("e4"), &square!("g4")));
+        assert!(queen_movement(&square!("e4"), &square!("h4")));
+        assert!(queen_movement(&square!("e4"), &square!("d4")));
+        assert!(queen_movement(&square!("e4"), &square!("c4")));
+        assert!(queen_movement(&square!("e4"), &square!("b4")));
+        assert!(queen_movement(&square!("e4"), &square!("a4")));
+        assert!(!queen_movement(&square!("e4"), &square!("e4")));
+        assert!(!queen_movement(&square!("e4"), &square!("d7")));
+        assert!(!queen_movement(&square!("e4"), &square!("d1")));
+        assert!(!queen_movement(&square!("e4"), &square!("f7")));
+        assert!(!queen_movement(&square!("e4"), &square!("f1")));
+        assert!(!queen_movement(&square!("e4"), &square!("g7")));
+        assert!(!queen_movement(&square!("e4"), &square!("g1")));
+        assert!(!queen_movement(&square!("e4"), &square!("h8")));
     }
 
     #[test]
     fn test_king_movement() {
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f5").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e5").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d5").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d4").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d3").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e3").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f3").unwrap()
-        ));
-        assert!(king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f4").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e4").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e6").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f6").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g6").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g5").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g4").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("g3").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("f2").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("e2").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d2").unwrap()
-        ));
-        assert!(!king_movement(
-            &Square::from_string("e4").unwrap(),
-            &Square::from_string("d6").unwrap()
-        ));
+        assert!(king_movement(&square!("e4"), &square!("f5")));
+        assert!(king_movement(&square!("e4"), &square!("e5")));
+        assert!(king_movement(&square!("e4"), &square!("d5")));
+        assert!(king_movement(&square!("e4"), &square!("d4")));
+        assert!(king_movement(&square!("e4"), &square!("d3")));
+        assert!(king_movement(&square!("e4"), &square!("e3")));
+        assert!(king_movement(&square!("e4"), &square!("f3")));
+        assert!(king_movement(&square!("e4"), &square!("f4")));
+        assert!(!king_movement(&square!("e4"), &square!("e4")));
+        assert!(!king_movement(&square!("e4"), &square!("e6")));
+        assert!(!king_movement(&square!("e4"), &square!("f6")));
+        assert!(!king_movement(&square!("e4"), &square!("g6")));
+        assert!(!king_movement(&square!("e4"), &square!("g5")));
+        assert!(!king_movement(&square!("e4"), &square!("g4")));
+        assert!(!king_movement(&square!("e4"), &square!("g3")));
+        assert!(!king_movement(&square!("e4"), &square!("f2")));
+        assert!(!king_movement(&square!("e4"), &square!("e2")));
+        assert!(!king_movement(&square!("e4"), &square!("d2")));
+        assert!(!king_movement(&square!("e4"), &square!("d6")));
     }
 
     #[test]
