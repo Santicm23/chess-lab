@@ -4,14 +4,18 @@ use regex::Regex;
 
 use crate::{
     core::{
-        piece_movement, CastleType, Color, DrawReason, GameStatus, Move, MoveType, PGNTree, Piece,
-        PieceType, Square, WinReason,
+        piece_movement, CastleType, Color, DrawReason, GameStatus, Move, MoveDetails, MoveInfo,
+        MoveType, PGNTree, Piece, PieceType, Square, WinReason,
     },
     errors::{FenError, MoveError},
     parsing::{fen::parse_fen, square},
 };
 
 use super::board::Board;
+
+/// A parsed move: the piece type, the optional file/rank that disambiguates the
+/// origin square, the destination square, and the type of move.
+pub type ParsedMove = (PieceType, (Option<u8>, Option<u8>), Square, MoveType);
 
 /// Represents a game of chess
 /// It contains the board, the turn, the halfmove clock, the fullmove number,
@@ -264,11 +268,13 @@ impl Game {
                         start_sqr,
                         end_sqr,
                         move_type,
-                        captured_piece,
-                        rook_start,
-                        ambiguity,
-                        false,
-                        false,
+                        MoveDetails {
+                            captured_piece,
+                            rook_from: rook_start,
+                            ambiguity,
+                            check: false,
+                            checkmate: false,
+                        },
                     )
                     .map_err(|e| MoveError::Invalid(e.error))?,
                 );
@@ -569,7 +575,7 @@ impl Game {
     /// * `move_str`: A string slice that holds the move to be parsed
     ///
     /// # Returns
-    /// * `Ok((PieceType, (Option<u8>, Option<u8>), Square, MoveType))`: A tuple containing the piece type, the start square, the end square and the move type
+    /// * `Ok(ParsedMove)`: A [ParsedMove] containing the piece type, the start square, the end square and the move type
     /// * `Err(MoveError)`: An error if the move is invalid
     ///
     /// # Example
@@ -585,10 +591,7 @@ impl Game {
     /// assert_eq!(parsed_move.3, chess_lab::core::MoveType::Normal { capture: false, promotion: None });
     /// ```
     ///
-    pub fn parse_move(
-        &self,
-        move_str: &str,
-    ) -> Result<(PieceType, (Option<u8>, Option<u8>), Square, MoveType), MoveError> {
+    pub fn parse_move(&self, move_str: &str) -> Result<ParsedMove, MoveError> {
         let mut move_str = move_str.to_string();
         let re =
             Regex::new(r"^([PNBRQK]?[a-h]?[1-8]?x?[a-h][1-8](=[NBRQ])?|O(-O){1,2})[+#]?").unwrap();
@@ -896,11 +899,16 @@ impl Game {
                             sqr,
                             end_sqr,
                             move_type,
-                            self.board.get_piece(&end_sqr).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
@@ -911,11 +919,16 @@ impl Game {
                             sqr,
                             end_sqr,
                             en_passant_move_type,
-                            self.board.get_piece(&end_sqr).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
@@ -926,11 +939,16 @@ impl Game {
                             sqr,
                             end_sqr,
                             promotion_move_type,
-                            self.board.get_piece(&end_sqr).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
@@ -951,11 +969,16 @@ impl Game {
                                 MoveType::Castle {
                                     side: CastleType::KingSide,
                                 },
-                                self.board.get_piece(&end_sqr).map(|p| p.piece_type),
-                                self.get_castle_rook_sqr(CastleType::KingSide),
-                                (false, false),
-                                false,
-                                false,
+                                MoveDetails {
+                                    captured_piece: self
+                                        .board
+                                        .get_piece(&end_sqr)
+                                        .map(|p| p.piece_type),
+                                    rook_from: self.get_castle_rook_sqr(CastleType::KingSide),
+                                    ambiguity: (false, false),
+                                    check: false,
+                                    checkmate: false,
+                                },
                             )
                             .unwrap(),
                         );
@@ -975,11 +998,16 @@ impl Game {
                                 MoveType::Castle {
                                     side: CastleType::QueenSide,
                                 },
-                                self.board.get_piece(&end_sqr).map(|p| p.piece_type),
-                                self.get_castle_rook_sqr(CastleType::QueenSide),
-                                (false, false),
-                                false,
-                                false,
+                                MoveDetails {
+                                    captured_piece: self
+                                        .board
+                                        .get_piece(&end_sqr)
+                                        .map(|p| p.piece_type),
+                                    rook_from: self.get_castle_rook_sqr(CastleType::QueenSide),
+                                    ambiguity: (false, false),
+                                    check: false,
+                                    checkmate: false,
+                                },
                             )
                             .unwrap(),
                         );
@@ -1194,19 +1222,19 @@ impl Game {
     }
 
     ///
-    /// # Arguments
-    /// * `color`: The color of the player that resigned
+    ///# Arguments
+    ///* `color`: The color of the player that resigned
     ///
-    /// # Example
-    /// ```
-    /// use chess_lab::logic::{Game};
-    /// use chess_lab::core::{Color, GameStatus, WinReason};
+    ///# Example
+    ///```
+    ///use chess_lab::logic::{Game};
+    ///use chess_lab::core::{Color, GameStatus, WinReason};
     ///
-    /// let mut game = Game::default();
-    /// game.resign(Color::White);
+    ///let mut game = Game::default();
+    ///game.resign(Color::White);
     ///
-    /// assert_eq!(game.status, GameStatus::BlackWins(WinReason::Resignation));
-    /// ```
+    ///assert_eq!(game.status, GameStatus::BlackWins(WinReason::Resignation));
+    ///```
     ///
     pub fn resign(&mut self, color: Color) {
         if self.status != GameStatus::InProgress {
@@ -1278,12 +1306,14 @@ impl Game {
 
         self.history.add_move(
             mov.clone(),
-            self.halfmove_clock,
-            self.fullmove_number,
-            self.en_passant,
-            self.castling_rights,
-            self.status,
-            self.prev_positions.clone(),
+            MoveInfo::new(
+                self.halfmove_clock,
+                self.fullmove_number,
+                self.en_passant,
+                self.castling_rights,
+                self.status,
+                self.prev_positions.clone(),
+            ),
         );
 
         if matches!(mov.move_type, MoveType::Castle { .. })

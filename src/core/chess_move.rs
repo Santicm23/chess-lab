@@ -34,6 +34,22 @@ pub enum CastleType {
     QueenSide,
 }
 
+/// Additional details describing a [Move]
+///
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MoveDetails {
+    /// The type of the piece that is captured, if any
+    pub captured_piece: Option<PieceType>,
+    /// The [Square] of the rook, if the move is a castle
+    pub rook_from: Option<Square>,
+    /// A tuple of booleans representing the ambiguity of the move
+    pub ambiguity: (bool, bool),
+    /// Whether the move puts the opponent in check
+    pub check: bool,
+    /// Whether the move puts the opponent in checkmate
+    pub checkmate: bool,
+}
+
 /// Represents a move in a chess game
 ///
 #[derive(Debug, Clone, PartialEq)]
@@ -66,11 +82,7 @@ impl Move {
     /// * `from`: The [Square](square) the [Piece](piece) is moving from
     /// * `to`: The [Square](square) the [Piece](piece) is moving to
     /// * `move_type`: The [type](MoveType) of the move
-    /// * `captured_piece`: The [Piece](piece) that is captured, if any
-    /// * `rook_from`: The [Square] of the rook, if the move is a castle
-    /// * `ambiguity`: A tuple of booleans representing the ambiguity of the move
-    /// * `check`: Whether the move puts the opponent in check
-    /// * `checkmate`: Whether the move puts the opponent in checkmate
+    /// * `details`: The [MoveDetails] for the move
     ///
     /// # Returns
     /// A `Result<Move, MoveInfoError>`
@@ -79,7 +91,7 @@ impl Move {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{Color, PieceType, Piece, Move, MoveType};
+    /// use chess_lab::core::{Color, PieceType, Piece, Move, MoveDetails, MoveType};
     /// use chess_lab::parsing::square;
     ///
     /// let piece = Piece::new(Color::White, PieceType::Pawn);
@@ -89,20 +101,7 @@ impl Move {
     ///     capture: false,
     ///     promotion: None,
     /// };
-    /// let captured_piece = None;
-    /// let rook_from = None;
-    /// let ambiguity = (false, false);
-    /// let mv = Move::new(
-    ///     piece,
-    ///     from,
-    ///     to,
-    ///     move_type,
-    ///     captured_piece,
-    ///     rook_from,
-    ///     ambiguity,
-    ///     false,
-    ///     false
-    /// ).unwrap();
+    /// let mv = Move::new(piece, from, to, move_type, MoveDetails::default()).unwrap();
     ///
     /// assert_eq!(mv.to_string(), "e4");
     /// ```
@@ -112,12 +111,15 @@ impl Move {
         from: Square,
         to: Square,
         move_type: MoveType,
-        captured_piece: Option<PieceType>,
-        rook_from: Option<Square>,
-        ambiguity: (bool, bool),
-        check: bool,
-        checkmate: bool,
+        details: MoveDetails,
     ) -> Result<Move, MoveInfoError> {
+        let MoveDetails {
+            captured_piece,
+            rook_from,
+            ambiguity,
+            check,
+            checkmate,
+        } = details;
         let mov = Move {
             piece,
             from,
@@ -294,18 +296,7 @@ mod tests {
             capture: false,
             promotion: None,
         };
-        let mv = Move::new(
-            piece,
-            from,
-            to,
-            move_type,
-            None,
-            None,
-            (false, false),
-            false,
-            false,
-        )
-        .unwrap();
+        let mv = Move::new(piece, from, to, move_type, MoveDetails::default()).unwrap();
         assert_eq!(mv.to_string(), "Nc3");
     }
 
@@ -323,11 +314,13 @@ mod tests {
             from,
             to,
             move_type,
-            Some(PieceType::Pawn),
-            None,
-            (false, false),
-            true,
-            false,
+            MoveDetails {
+                captured_piece: Some(PieceType::Pawn),
+                rook_from: None,
+                ambiguity: (false, false),
+                check: true,
+                checkmate: false,
+            },
         )
         .unwrap();
         assert_eq!(mv.to_string(), "Bxf5+");
@@ -346,11 +339,13 @@ mod tests {
             from,
             to,
             move_type,
-            None,
-            Some(square!("h1")),
-            (false, false),
-            false,
-            false,
+            MoveDetails {
+                captured_piece: None,
+                rook_from: Some(square!("h1")),
+                ambiguity: (false, false),
+                check: false,
+                checkmate: false,
+            },
         )
         .unwrap();
         assert_eq!(mv.to_string(), "O-O");
@@ -369,11 +364,13 @@ mod tests {
             from,
             to,
             move_type,
-            None,
-            Some(square!("a8")),
-            (false, false),
-            false,
-            false,
+            MoveDetails {
+                captured_piece: None,
+                rook_from: Some(square!("a8")),
+                ambiguity: (false, false),
+                check: false,
+                checkmate: false,
+            },
         )
         .unwrap();
         assert_eq!(mv.to_string(), "O-O-O");
@@ -388,17 +385,7 @@ mod tests {
             capture: false,
             promotion: Some(PieceType::Queen),
         };
-        let mv_result = Move::new(
-            piece,
-            from,
-            to,
-            move_type,
-            None,
-            None,
-            (false, false),
-            false,
-            false,
-        );
+        let mv_result = Move::new(piece, from, to, move_type, MoveDetails::default());
         assert!(mv_result.is_err());
     }
 
@@ -415,11 +402,13 @@ mod tests {
             from,
             to,
             move_type,
-            None,
-            Some(square!("h8")),
-            (false, false),
-            false,
-            false,
+            MoveDetails {
+                captured_piece: None,
+                rook_from: Some(square!("h8")),
+                ambiguity: (false, false),
+                check: false,
+                checkmate: false,
+            },
         );
         assert!(mv_result.is_err());
     }
@@ -437,11 +426,13 @@ mod tests {
             from,
             to,
             move_type,
-            None,
-            None, // No rook square provided
-            (false, false),
-            false,
-            false,
+            MoveDetails {
+                captured_piece: None,
+                rook_from: None,
+                ambiguity: (false, false), // No rook square provided
+                check: false,
+                checkmate: false,
+            },
         );
         assert!(mv_result.is_err());
     }
@@ -453,17 +444,7 @@ mod tests {
         let to = square!("e4");
         let move_type = MoveType::EnPassant;
 
-        let mv_result = Move::new(
-            piece,
-            from,
-            to,
-            move_type,
-            None,
-            None,
-            (false, false),
-            false,
-            false,
-        );
+        let mv_result = Move::new(piece, from, to, move_type, MoveDetails::default());
         assert!(mv_result.is_err());
     }
 }

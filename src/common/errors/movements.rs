@@ -39,7 +39,7 @@ impl MoveInfoError {
     /// # Example
     /// ```
     /// # use chess_lab::errors::MoveInfoError;
-    /// use chess_lab::core::{Color, PieceType, Square, Move, MoveType, Piece};
+    /// use chess_lab::core::{Color, PieceType, Square, Move, MoveType, Piece, MoveDetails};
     /// use chess_lab_macros::square;
     ///
     /// let piece = Piece::new(Color::White, PieceType::Pawn);
@@ -58,12 +58,15 @@ impl MoveInfoError {
     ///     from,
     ///     to,
     ///     move_type,
-    ///     captured_piece,
-    ///     rook_from,
-    ///     ambiguity,
-    ///     false,
-    ///     false
-    /// ).unwrap();
+    ///     MoveDetails {
+    ///         captured_piece,
+    ///         rook_from,
+    ///         ambiguity,
+    ///         check: false,
+    ///         checkmate: false,
+    ///     },
+    /// )
+    /// .unwrap();
     /// let error = MoveInfoError::new("Invalid move".to_string(), mov);
     /// ```
     ///
@@ -76,7 +79,7 @@ impl MoveInfoError {
 mod tests {
     use chess_lab_macros::square;
 
-    use crate::core::{Color, MoveType, Piece, PieceType};
+    use crate::core::{Color, MoveDetails, MoveType, Piece, PieceType};
 
     use super::*;
 
@@ -98,11 +101,13 @@ mod tests {
             from,
             to,
             move_type,
-            captured_piece,
-            rook_from,
-            ambiguity,
-            false,
-            false,
+            MoveDetails {
+                captured_piece,
+                rook_from,
+                ambiguity,
+                check: false,
+                checkmate: false,
+            },
         )
         .unwrap();
         let error = MoveInfoError::new("Invalid move".to_string(), mov.clone());

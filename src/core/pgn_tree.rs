@@ -384,7 +384,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, MoveType, PieceType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, MoveType, PieceType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -398,27 +398,23 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov, pgn_tree.get_move().unwrap());
     /// ```
     ///
-    pub fn add_move(
-        &mut self,
-        mov: T,
-        halfmove_clock: u32,
-        fullmove_number: u32,
-        en_passant: Option<Square>,
-        castling_rights: u8,
-        game_status: GameStatus,
-        prev_positions: HashMap<String, u32>,
-    ) {
+    pub fn add_move(&mut self, mov: T, move_info: MoveInfo) {
+        let MoveInfo {
+            halfmove_clock,
+            fullmove_number,
+            en_passant,
+            castling_rights,
+            game_status,
+            prev_positions,
+        } = move_info;
+
         if let Some(current_line) = &self.current_line {
             let new_line = Rc::new(RefCell::new(PgnLine {
                 lines: Vec::new(),
@@ -484,7 +480,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -499,12 +495,8 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
-    /// ).unwrap(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    ///     MoveDetails::default(),
+    /// ).unwrap(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// tree.rm_move();
     /// ```
@@ -559,7 +551,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -573,14 +565,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(tree.get_move(), Some(mov));
     /// ```
@@ -596,7 +584,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Square, GameStatus, MoveInfo};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Square, GameStatus, MoveInfo, MoveDetails};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -610,14 +598,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(tree.get_move_info(), Some(MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new())));
     /// ```
@@ -641,7 +625,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -655,11 +639,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
@@ -669,14 +649,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.prev_move().unwrap());
@@ -697,7 +673,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -711,11 +687,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
@@ -725,15 +697,11 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// pgn_tree.prev_move();
     /// assert_eq!(mov1, pgn_tree.next_move().unwrap());
@@ -766,7 +734,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -780,11 +748,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
     /// let mov2 = Move::new(
@@ -795,16 +759,12 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
     ///
     /// assert_eq!(vec![mov1.clone(), mov2.clone()], pgn_tree.all_next_moves());
@@ -831,7 +791,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -845,11 +805,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ). unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
@@ -859,14 +815,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.prev_move().unwrap());
@@ -893,7 +845,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -907,13 +859,9 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
     ///
     /// assert!(pgn_tree.has_next_move());
@@ -933,7 +881,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -947,14 +895,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// assert!(pgn_tree.has_prev_move());
     /// ```
     ///
@@ -969,7 +913,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -983,11 +927,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
@@ -997,14 +937,10 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(pgn_tree.pgn(), "[Event \"\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 e5");
     /// ```
@@ -1206,7 +1142,7 @@ impl<T: PartialEq + Clone + Display + Debug> Iterator for PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -1220,11 +1156,7 @@ impl<T: PartialEq + Clone + Display + Debug> Iterator for PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
@@ -1234,14 +1166,10 @@ impl<T: PartialEq + Clone + Display + Debug> Iterator for PGNTree<T> {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.next_back().unwrap());
@@ -1261,7 +1189,7 @@ impl<T: PartialEq + Clone + Display + Debug> DoubleEndedIterator for PGNTree<T> 
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
     /// use chess_lab::parsing::square;
     ///
     /// use std::collections::HashMap;
@@ -1275,11 +1203,7 @@ impl<T: PartialEq + Clone + Display + Debug> DoubleEndedIterator for PGNTree<T> 
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
@@ -1289,14 +1213,10 @@ impl<T: PartialEq + Clone + Display + Debug> DoubleEndedIterator for PGNTree<T> 
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.next_back().unwrap());
@@ -1312,7 +1232,7 @@ mod tests {
     use std::collections::HashMap;
 
     use crate::{
-        core::{Color, Move, MoveType, Piece, PieceType, WinReason},
+        core::{Color, Move, MoveDetails, MoveType, Piece, PieceType, WinReason},
         parsing::square,
     };
 
@@ -1329,22 +1249,13 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov, pgn_tree.get_move().unwrap());
@@ -1361,21 +1272,12 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.rm_move();
 
@@ -1393,11 +1295,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1408,30 +1306,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());
@@ -1450,11 +1334,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1465,30 +1345,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());
@@ -1507,11 +1373,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
@@ -1523,32 +1385,18 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -1636,11 +1484,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1651,31 +1495,17 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.prev_move();
@@ -1696,11 +1526,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1711,30 +1537,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(pgn_tree.pgn(), "[Event \"\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 e5");
@@ -1758,11 +1570,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
@@ -1774,51 +1582,27 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(1, pgn_tree.lines.len());
@@ -1836,11 +1620,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1851,31 +1631,17 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.rm_move();
@@ -1896,11 +1662,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -1911,30 +1673,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.rm_move();
@@ -1964,23 +1712,14 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         assert!(!pgn_tree.has_prev_move());
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert!(pgn_tree.has_prev_move());
@@ -1997,11 +1736,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -2012,31 +1747,17 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -2057,11 +1778,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -2072,30 +1789,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -2120,22 +1823,13 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert!(pgn_tree.next_move_variant(1).is_none());
@@ -2169,11 +1863,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -2184,30 +1874,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.prev_move();
@@ -2228,11 +1904,7 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
@@ -2243,30 +1915,16 @@ mod tests {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());
