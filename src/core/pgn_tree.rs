@@ -61,9 +61,9 @@ pub(crate) enum OptionPGNMetadata {
     /// The sub-variation name
     SubVariation(String),
     /// The ECO code
-    ECO(String),
+    Eco(String),
     /// The NIC code
-    NIC(String),
+    Nic(String),
 
     // Time and date metadata
     /// The time
@@ -77,7 +77,7 @@ pub(crate) enum OptionPGNMetadata {
     /// The setup flag
     SetUp(String),
     /// The FEN string
-    FEN(String),
+    Fen(String),
 
     // Other metadata
     /// The annotator name
@@ -120,13 +120,13 @@ impl OptionPGNMetadata {
             "Opening" => Some(OptionPGNMetadata::Opening(value.to_string())),
             "Variation" => Some(OptionPGNMetadata::Variation(value.to_string())),
             "SubVariation" => Some(OptionPGNMetadata::SubVariation(value.to_string())),
-            "ECO" => Some(OptionPGNMetadata::ECO(value.to_string())),
-            "NIC" => Some(OptionPGNMetadata::NIC(value.to_string())),
+            "ECO" => Some(OptionPGNMetadata::Eco(value.to_string())),
+            "NIC" => Some(OptionPGNMetadata::Nic(value.to_string())),
             "Time" => Some(OptionPGNMetadata::Time(value.to_string())),
             "UTCDate" => Some(OptionPGNMetadata::UTCDate(value.to_string())),
             "UTCTime" => Some(OptionPGNMetadata::UTCTime(value.to_string())),
             "SetUp" => Some(OptionPGNMetadata::SetUp(value.to_string())),
-            "FEN" => Some(OptionPGNMetadata::FEN(value.to_string())),
+            "FEN" => Some(OptionPGNMetadata::Fen(value.to_string())),
             "Annotator" => Some(OptionPGNMetadata::Annotator(value.to_string())),
             "Mode" => Some(OptionPGNMetadata::Mode(value.to_string())),
             "PlyCount" => value.parse().ok().map(OptionPGNMetadata::PlyCount),
@@ -170,13 +170,13 @@ impl Display for OptionPGNMetadata {
             OptionPGNMetadata::SubVariation(sub_variation) => {
                 write!(f, "[SubVariation \"{}\"]", sub_variation)
             }
-            OptionPGNMetadata::ECO(eco) => write!(f, "[ECO \"{}\"]", eco),
-            OptionPGNMetadata::NIC(nic) => write!(f, "[NIC \"{}\"]", nic),
+            OptionPGNMetadata::Eco(eco) => write!(f, "[ECO \"{}\"]", eco),
+            OptionPGNMetadata::Nic(nic) => write!(f, "[NIC \"{}\"]", nic),
             OptionPGNMetadata::Time(time) => write!(f, "[Time \"{}\"]", time),
             OptionPGNMetadata::UTCDate(utc_date) => write!(f, "[UTCDate \"{}\"]", utc_date),
             OptionPGNMetadata::UTCTime(utc_time) => write!(f, "[UTCTime \"{}\"]", utc_time),
             OptionPGNMetadata::SetUp(set_up) => write!(f, "[SetUp \"{}\"]", set_up),
-            OptionPGNMetadata::FEN(fen) => write!(f, "[FEN \"{}\"]", fen),
+            OptionPGNMetadata::Fen(fen) => write!(f, "[FEN \"{}\"]", fen),
             OptionPGNMetadata::Annotator(annotator) => write!(f, "[Annotator \"{}\"]", annotator),
             OptionPGNMetadata::Mode(mode) => write!(f, "[Mode \"{}\"]", mode),
             OptionPGNMetadata::PlyCount(ply_count) => write!(f, "[PlyCount \"{}\"]", ply_count),
@@ -450,7 +450,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
         if let Some(current_line) = &self.current_line {
             let new_line = Rc::new(RefCell::new(PgnLine {
                 lines: Vec::new(),
-                parent: Some(Rc::downgrade(&current_line)),
+                parent: Some(Rc::downgrade(current_line)),
                 halfmove_clock,
                 fullmove_number,
                 en_passant,
@@ -569,7 +569,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
             };
             self.lines.remove(index);
 
-            match self.lines.get(0) {
+            match self.lines.first() {
                 Some(main_line) => {
                     self.current_line = Some(Rc::clone(main_line));
                 }
@@ -949,7 +949,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     pub fn has_next_move(&self) -> bool {
         match &self.current_line {
-            Some(current_line) => current_line.borrow().lines.len() > 0,
+            Some(current_line) => !current_line.borrow().lines.is_empty(),
             None => !self.lines.is_empty(),
         }
     }
@@ -1165,7 +1165,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
         let mut tmp_move_number = move_number;
 
         if secondary {
-            if tmp_move_number % 2 == 0 {
+            if tmp_move_number.is_multiple_of(2) {
                 pgn.push_str(&format!("{}... ", tmp_move_number / 2));
             } else {
                 pgn.push_str(&format!("{}. ", tmp_move_number / 2 + 1));
@@ -1186,7 +1186,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
                 pgn.pop();
                 continue;
             } else {
-                if tmp_move_number % 2 != 0 {
+                if !tmp_move_number.is_multiple_of(2) {
                     pgn.push_str(&format!("{}. ", tmp_move_number / 2 + 1));
                 };
 
@@ -1205,7 +1205,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
                 tmp_move_number += 1;
 
                 if line.lines.len() != 1 {
-                    is_half_sequence = tmp_move_number % 2 == 0;
+                    is_half_sequence = tmp_move_number.is_multiple_of(2);
                     for next in line.lines.iter().skip(1) {
                         pgn.push_str(&format!(
                             "{} ",

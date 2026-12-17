@@ -166,10 +166,10 @@ impl Board {
             (self.bkings, Color::Black, PieceType::King),
         ];
 
-        match piece_data.iter().find(|(board, _, _)| *board & bit != 0) {
-            Some((_, color, piece_type)) => Some(Piece::new(*color, *piece_type)),
-            None => None,
-        }
+        piece_data
+            .iter()
+            .find(|(board, _, _)| *board & bit != 0)
+            .map(|(_, color, piece_type)| Piece::new(*color, *piece_type))
     }
 
     /// Sets a piece at a square
@@ -184,7 +184,7 @@ impl Board {
     ///
     pub fn set_piece(&mut self, piece: Piece, sqr: &Square) -> Result<(), SquareOccupiedError> {
         if self.is_ocupied(sqr) {
-            return Err(SquareOccupiedError::new(sqr.clone()));
+            return Err(SquareOccupiedError::new(*sqr));
         }
 
         let bit = sqr.to_bitboard();
@@ -219,9 +219,9 @@ impl Board {
     /// * `Err(SquareEmptyError)`: If the square is empty
     ///
     pub fn delete_piece(&mut self, sqr: &Square) -> Result<Piece, SquareEmptyError> {
-        let piece = match self.get_piece(&sqr) {
+        let piece = match self.get_piece(sqr) {
             Some(piece) => piece,
-            None => return Err(SquareEmptyError::new(sqr.clone())),
+            None => return Err(SquareEmptyError::new(*sqr)),
         };
 
         let bit = sqr.to_bitboard();
@@ -360,16 +360,13 @@ impl Board {
     pub fn can_move(&self, start_sqr: &Square, end_sqr: &Square) -> Result<bool, SquareEmptyError> {
         let piece = self
             .get_piece(start_sqr)
-            .ok_or(SquareEmptyError::new(start_sqr.clone()))?;
+            .ok_or(SquareEmptyError::new(*start_sqr))?;
 
         let captured_piece = self.get_piece(end_sqr);
-        match captured_piece {
-            Some(captured_piece) => {
-                if captured_piece.color == piece.color {
-                    return Ok(false);
-                }
+        if let Some(captured_piece) = captured_piece {
+            if captured_piece.color == piece.color {
+                return Ok(false);
             }
-            None => (),
         }
 
         if piece_movement(&piece, start_sqr, end_sqr) {
@@ -409,7 +406,7 @@ impl Board {
     ) -> Result<bool, SquareEmptyError> {
         let piece = self
             .get_piece(start_sqr)
-            .ok_or(SquareEmptyError::new(start_sqr.clone()))?;
+            .ok_or(SquareEmptyError::new(*start_sqr))?;
 
         if !piece_movement(&piece, start_sqr, end_sqr) {
             return Ok(false);

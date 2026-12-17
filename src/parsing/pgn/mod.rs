@@ -125,8 +125,8 @@ fn parse_single_pgn(pgn: Pair<Rule>) -> Result<Game, PGNError> {
                 let mut pairs = record.into_inner();
                 let key = pairs.next().unwrap().as_span().as_str();
                 let op_value = pairs.next();
-                let value = if op_value.is_some() {
-                    op_value.unwrap().as_span().as_str()
+                let value = if let Some(val) = op_value {
+                    val.as_span().as_str()
                 } else {
                     ""
                 };
@@ -449,7 +449,7 @@ mod tests {
         [Event \"another game\"]
         [Variant \"Standard\"]
         1. d4 d5";
-        let result: Result<Vec<StandardChess>, PGNError> = parse_multiple_pgn(&input);
+        let result: Result<Vec<StandardChess>, PGNError> = parse_multiple_pgn(input);
         assert!(result.is_err());
     }
 
@@ -460,7 +460,7 @@ mod tests {
             1. e4 {A comment} (1. c4 {Another comment}) {Other one} (1. d4) e5 2. {Other} Nf3 Nc6 {And other} (2... {Another one} Nf6 3. Nxe5 {And other} d6) {And other} (2... g6) 3. Bb5 (3. Bc4) 3... {This one} a6
             {Last one}";
 
-        let variant = parse_pgn::<StandardChess>(&input).unwrap();
+        let variant = parse_pgn::<StandardChess>(input).unwrap();
 
         assert_eq!(variant.pgn(), "[Event \"game with comments\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 (1. c4) (1. d4) 1... e5 2. Nf3 Nc6 (2... Nf6 3. Nxe5 d6) (2... g6) 3. Bb5 (3. Bc4) 3... a6")
     }
@@ -470,7 +470,7 @@ mod tests {
         let input = "[Event \"game 1\"]
         1. e4 (1. c4) (1. d4) e5 2. Nf3 Nc6 (2... Nf6 3. Nxe5 d6) (2... g6) 3. Bb5 (3. Bc4) 3... a6";
 
-        let variant = parse_pgn::<StandardChess>(&input).unwrap();
+        let variant = parse_pgn::<StandardChess>(input).unwrap();
 
         assert_eq!(variant.pgn(), "[Event \"game 1\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 (1. c4) (1. d4) 1... e5 2. Nf3 Nc6 (2... Nf6 3. Nxe5 d6) (2... g6) 3. Bb5 (3. Bc4) 3... a6")
     }
@@ -481,7 +481,7 @@ mod tests {
         [FEN \"r1bqkbnr/pppppppp/n7/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1\"]
         1. e4 e5 2. Nc3 Ne7";
 
-        let variant = parse_pgn::<StandardChess>(&input).unwrap();
+        let variant = parse_pgn::<StandardChess>(input).unwrap();
 
         assert_eq!(
             variant.fen(),

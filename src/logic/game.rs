@@ -344,11 +344,7 @@ impl Game {
     pub fn undo(&mut self) {
         let mov = self.history.get_move();
 
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
+        let mov = if let Some(val) = mov { val } else { return };
         let info = self.history.get_move_info().unwrap();
 
         self.board.move_piece(&mov.to, &mov.from).unwrap();
@@ -364,7 +360,7 @@ impl Game {
                         &mov.to,
                     )
                     .unwrap();
-                if let Some(_) = promotion {
+                if promotion.is_some() {
                     self.board.delete_piece(&mov.from).unwrap();
                     self.board
                         .set_piece(Piece::new(mov.piece.color, PieceType::Pawn), &mov.from)
@@ -428,12 +424,8 @@ impl Game {
     ///
     pub fn redo(&mut self) {
         let mov = self.history.next_move();
+        let mov = if let Some(val) = mov { val } else { return };
 
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
         self.history.prev_move();
 
         self.move_piece(mov.to_string().as_str()).unwrap();
@@ -462,12 +454,7 @@ impl Game {
     ///
     pub fn redo_nth(&mut self, n: u32) {
         let mov = self.history.next_move_variant(n);
-
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
+        let mov = if let Some(val) = mov { val } else { return };
 
         self.move_piece(mov.to_string().as_str()).unwrap();
     }
@@ -609,7 +596,7 @@ impl Game {
             return Err(MoveError::Invalid(move_str));
         }
 
-        if move_str.chars().last().unwrap() == '+' || move_str.chars().last().unwrap() == '#' {
+        if move_str.ends_with('+') || move_str.ends_with('#') {
             move_str.remove(move_str.len() - 1);
         }
 
@@ -644,12 +631,12 @@ impl Game {
             } else {
                 unreachable!()
             }
-            return Ok((
+            Ok((
                 PieceType::King,
                 (None, None),
                 end_sqr,
                 MoveType::Castle { side: castle_side },
-            ));
+            ))
         } else {
             let start_col;
             let start_rank;
@@ -694,15 +681,15 @@ impl Game {
 
             if end_sqr_index > 1 {
                 if "abcdefgh".contains(move_str.chars().nth(1).unwrap()) {
-                    start_col = Some(move_str.chars().nth(1).unwrap() as u8 - 'a' as u8);
+                    start_col = Some(move_str.chars().nth(1).unwrap() as u8 - b'a');
                     if "12345678".contains(move_str.chars().nth(2).unwrap()) {
-                        start_rank = Some(move_str.chars().nth(2).unwrap() as u8 - '1' as u8);
+                        start_rank = Some(move_str.chars().nth(2).unwrap() as u8 - b'1');
                     } else {
                         start_rank = None;
                     }
                 } else if "12345678".contains(move_str.chars().nth(1).unwrap()) {
                     start_col = None;
-                    start_rank = Some(move_str.chars().nth(1).unwrap() as u8 - '1' as u8);
+                    start_rank = Some(move_str.chars().nth(1).unwrap() as u8 - b'1');
                 } else {
                     start_col = None;
                     start_rank = None;
@@ -724,12 +711,12 @@ impl Game {
                 ));
             }
 
-            return Ok((
+            Ok((
                 piece,
                 (start_col, start_rank),
                 end_sqr,
                 MoveType::Normal { capture, promotion },
-            ));
+            ))
         }
     }
 
@@ -842,7 +829,7 @@ impl Game {
 
         let king = board.find(PieceType::King, piece.color)[0];
 
-        return !board.is_attacked(king, piece.color.opposite());
+        !board.is_attacked(king, piece.color.opposite())
     }
 
     /// Returns all the legal moves for a piece at a given square
@@ -905,7 +892,7 @@ impl Game {
                 if self.is_legal(&piece, &sqr, &end_sqr, &move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
+                            piece,
                             sqr,
                             end_sqr,
                             move_type,
@@ -920,7 +907,7 @@ impl Game {
                 } else if self.is_legal(&piece, &sqr, &end_sqr, &en_passant_move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
+                            piece,
                             sqr,
                             end_sqr,
                             en_passant_move_type,
@@ -935,7 +922,7 @@ impl Game {
                 } else if self.is_legal(&piece, &sqr, &end_sqr, &promotion_move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
+                            piece,
                             sqr,
                             end_sqr,
                             promotion_move_type,
@@ -958,7 +945,7 @@ impl Game {
                     ) {
                         moves.push(
                             Move::new(
-                                piece.clone(),
+                                piece,
                                 sqr,
                                 end_sqr,
                                 MoveType::Castle {
@@ -982,7 +969,7 @@ impl Game {
                     ) {
                         moves.push(
                             Move::new(
-                                piece.clone(),
+                                piece,
                                 sqr,
                                 end_sqr,
                                 MoveType::Castle {
@@ -1055,7 +1042,7 @@ impl Game {
         let king_sqr = self.board.find(PieceType::King, color)[0];
 
         let mut file = king_sqr.file as i8 + step;
-        while file < 8 && file >= 0 {
+        while (0..8).contains(&file) {
             if let Some(piece) = self.board.get_piece(&Square {
                 file: file as u8,
                 rank: king_sqr.rank,
@@ -1105,13 +1092,8 @@ impl Game {
             Color::Black
         };
 
-        if self
-            .board
+        self.board
             .is_attacked(self.board.find(PieceType::King, color)[0], color.opposite())
-        {
-            return true;
-        }
-        false
     }
 
     /// Returns whether the king is in checkmate
@@ -1365,8 +1347,8 @@ impl Game {
             };
 
             let can_en_passant = sqrs.iter().any(|sqr| {
-                let piece = self.board.get_piece(&sqr).unwrap();
-                piece_movement(&piece, &sqr, &en_passant_sqr)
+                let piece = self.board.get_piece(sqr).unwrap();
+                piece_movement(&piece, sqr, &en_passant_sqr)
             });
 
             if can_en_passant {
@@ -1462,14 +1444,14 @@ impl Game {
                     piece_type: piece,
                 },
                 &sqr,
-                &end_sqr,
-                &move_type,
+                end_sqr,
+                move_type,
             ) {
                 valid_sqrs.push(sqr);
             }
         }
 
-        return valid_sqrs;
+        valid_sqrs
     }
 
     /// Checks if the move representation has to contain the column or rank of the piece to move
@@ -1507,9 +1489,9 @@ impl Game {
                                 color,
                                 piece_type: piece,
                             },
-                            &sqr,
-                            &end_sqr,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count();
@@ -1525,9 +1507,9 @@ impl Game {
                                 color,
                                 piece_type: piece,
                             },
-                            &sqr,
-                            &end_sqr,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count();
@@ -1544,9 +1526,9 @@ impl Game {
                                 color,
                                 piece_type: piece,
                             },
-                            &sqr,
-                            &end_sqr,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count()
@@ -1560,9 +1542,9 @@ impl Game {
                                 color,
                                 piece_type: piece,
                             },
-                            &sqr,
-                            &end_sqr,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count()
@@ -1599,9 +1581,9 @@ impl Game {
                 if end_sqr.file != 6 {
                     return false;
                 }
-                if piece.color == Color::White && self.castling_rights & 0b1000 == 0 {
-                    return false;
-                } else if piece.color == Color::Black && self.castling_rights & 0b0010 == 0 {
+                if (piece.color == Color::White && self.castling_rights & 0b1000 == 0)
+                    || (piece.color == Color::Black && self.castling_rights & 0b0010 == 0)
+                {
                     return false;
                 }
             }
@@ -1609,9 +1591,9 @@ impl Game {
                 if end_sqr.file != 2 {
                     return false;
                 }
-                if piece.color == Color::White && self.castling_rights & 0b0100 == 0 {
-                    return false;
-                } else if piece.color == Color::Black && self.castling_rights & 0b0001 == 0 {
+                if (piece.color == Color::White && self.castling_rights & 0b0100 == 0)
+                    || (piece.color == Color::Black && self.castling_rights & 0b0001 == 0)
+                {
                     return false;
                 }
             }
@@ -1632,7 +1614,7 @@ impl Game {
                 return false;
             }
         }
-        return true;
+        true
     }
 
     /// Checks if there are legal moves for the current player
@@ -1876,8 +1858,10 @@ mod tests {
 
     #[test]
     fn test_is_castle_legal_no_rights_kingside() {
-        let mut game = Game::default();
-        game.castling_rights = 0;
+        let game = Game {
+            castling_rights: 0,
+            ..Default::default()
+        };
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 
@@ -1903,8 +1887,10 @@ mod tests {
 
     #[test]
     fn test_is_castle_legal_no_rights_queenside() {
-        let mut game = Game::default();
-        game.castling_rights = 0;
+        let game = Game {
+            castling_rights: 0,
+            ..Default::default()
+        };
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 

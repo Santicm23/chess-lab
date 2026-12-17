@@ -255,8 +255,8 @@ impl Display for Square {
         write!(
             f,
             "{}{}",
-            ('a' as u8 + self.file) as char,
-            ('1' as u8 + self.rank) as char
+            (b'a' + self.file) as char,
+            (b'1' + self.rank) as char
         )
     }
 }

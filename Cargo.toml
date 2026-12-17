@@ -6,7 +6,6 @@ description = "Chess library with multiple variants and FEN/PGN support."
 authors = ["Santicm23 <santicastrom@outlook.com>"]
 license = "CC0-1.0"
 
-homepage = "https://github.com/Santicm23/chess-lab"
 repository = "https://github.com/Santicm23/chess-lab"
 documentation = "https://docs.rs/chess-lab"
 readme = "README.md"

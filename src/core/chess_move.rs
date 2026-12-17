@@ -133,13 +133,11 @@ impl Move {
                 capture: _,
                 promotion,
             } => {
-                if promotion.is_some() {
-                    if piece.piece_type != PieceType::Pawn {
-                        return Err(MoveInfoError::new(
-                            String::from("The move is a promotion, but the piece is not a pawn"),
-                            mov,
-                        ));
-                    }
+                if promotion.is_some() && piece.piece_type != PieceType::Pawn {
+                    return Err(MoveInfoError::new(
+                        String::from("The move is a promotion, but the piece is not a pawn"),
+                        mov,
+                    ));
                 }
             }
             MoveType::Castle { side: _ } => {

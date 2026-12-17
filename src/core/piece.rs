@@ -206,19 +206,10 @@ impl Display for Piece {
 /// Whether the movement is valid for a pawn
 ///
 fn pawn_movement(color: Color, start_sqr: &Square, end_sqr: &Square) -> bool {
-    let direction;
-    let starting_row;
-
-    match color {
-        Color::White => {
-            direction = 1;
-            starting_row = 1;
-        }
-        Color::Black => {
-            direction = -1;
-            starting_row = 6;
-        }
-    }
+    let (direction, starting_row) = match color {
+        Color::White => (1, 1),
+        Color::Black => (-1, 6),
+    };
 
     if max_movement(start_sqr, end_sqr, 1) {
         movement_direction(start_sqr, end_sqr, (0, direction))
