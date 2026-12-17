@@ -532,7 +532,7 @@ impl Display for Board {
 mod tests {
     use super::*;
     use crate::{
-        core::{Color, Piece, PieceType, Square},
+        core::{Color, Piece, PieceType},
         parsing::square,
     };
 
@@ -566,7 +566,7 @@ mod tests {
     #[test]
     fn test_set_piece() {
         let mut board = Board::default();
-        let sqr = Square::new(4, 2).unwrap();
+        let sqr = square!("e3");
         let piece = Piece::new(Color::White, PieceType::Pawn);
         board.set_piece(piece, &sqr).unwrap();
         assert_eq!(
@@ -578,7 +578,7 @@ mod tests {
     #[test]
     fn test_set_piece_occupied() {
         let mut board = Board::default();
-        let sqr = Square::new(0, 1).unwrap();
+        let sqr = square!("a2");
         let piece = Piece::new(Color::White, PieceType::Pawn);
         let result = board.set_piece(piece, &sqr);
         assert!(result.is_err());
@@ -587,7 +587,7 @@ mod tests {
     #[test]
     fn test_delete_piece() {
         let mut board = Board::default();
-        let sqr = Square::new(0, 0).unwrap();
+        let sqr = square!("a1");
         board.delete_piece(&sqr).unwrap();
         assert_eq!(
             board.to_string(),
@@ -598,7 +598,7 @@ mod tests {
     #[test]
     fn test_get_piece() {
         let board = Board::default();
-        let sqr = Square::new(0, 0).unwrap();
+        let sqr = square!("a1");
         let piece = board.get_piece(&sqr).unwrap();
         assert_eq!(piece.to_string(), "R");
     }
@@ -606,10 +606,10 @@ mod tests {
     #[test]
     fn test_is_ocupied() {
         let board = Board::default();
-        let sqr = Square::new(0, 0).unwrap();
+        let sqr = square!("a1");
         assert!(board.is_ocupied(&sqr));
 
-        let sqr = Square::new(0, 2).unwrap();
+        let sqr = square!("a3");
         assert!(!board.is_ocupied(&sqr));
     }
 
@@ -630,8 +630,8 @@ mod tests {
     #[test]
     fn test_move_piece() {
         let mut board = Board::default();
-        let from = Square::new(4, 1).unwrap();
-        let to = Square::new(4, 3).unwrap();
+        let from = square!("e2");
+        let to = square!("e4");
         board.move_piece(&from, &to).unwrap();
         assert_eq!(
             board.to_string(),
@@ -653,8 +653,8 @@ mod tests {
     #[test]
     fn test_piece_between() {
         let board = Board::default();
-        let from = Square::new(0, 0).unwrap();
-        let to = Square::new(0, 6).unwrap();
+        let from = square!("a1");
+        let to = square!("a7");
         assert!(board.piece_between(&from, &to).unwrap());
     }
 }

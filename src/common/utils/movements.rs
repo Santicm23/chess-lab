@@ -80,77 +80,78 @@ pub fn movement_direction(start_sqr: &Square, end_sqr: &Square, direction: (i8, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parsing::square;
 
     #[test]
     fn test_diagonal_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(3, 3).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("d4");
         assert!(diagonal_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_non_diagonal_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(3, 2).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("d3");
         assert!(!diagonal_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_linear_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(0, 3).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("a4");
         assert!(linear_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_non_linear_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(2, 3).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("c4");
         assert!(!linear_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_l_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(1, 2).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("b3");
         assert!(l_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_non_l_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(2, 2).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("c3");
         assert!(!l_movement(&start_sqr, &end_sqr));
     }
 
     #[test]
     fn test_max_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(1, 1).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("b2");
         assert!(max_movement(&start_sqr, &end_sqr, 1));
     }
 
     #[test]
     fn test_exceeding_max_movement() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(2, 2).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("c3");
         assert!(!max_movement(&start_sqr, &end_sqr, 1));
     }
 
     #[test]
     fn test_movement_direction() {
-        let start_sqr = Square::new(0, 2).unwrap();
-        let end_sqr = Square::new(2, 0).unwrap();
+        let start_sqr = square!("a3");
+        let end_sqr = square!("c1");
         assert!(movement_direction(&start_sqr, &end_sqr, (1, -1)));
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(1, 0).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("b1");
         assert!(movement_direction(&start_sqr, &end_sqr, (1, 0)));
     }
 
     #[test]
     fn test_non_movement_direction() {
-        let start_sqr = Square::new(0, 0).unwrap();
-        let end_sqr = Square::new(2, 1).unwrap();
+        let start_sqr = square!("a1");
+        let end_sqr = square!("c2");
         assert!(!movement_direction(&start_sqr, &end_sqr, (1, 1)));
     }
 }

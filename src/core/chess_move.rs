@@ -79,11 +79,12 @@ impl Move {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{Color, PieceType, Piece, Square, Move, MoveType};
+    /// use chess_lab::core::{Color, PieceType, Piece, Move, MoveType};
+    /// use chess_lab::parsing::square;
     ///
     /// let piece = Piece::new(Color::White, PieceType::Pawn);
-    /// let from = Square::new(4, 1).unwrap();
-    /// let to = Square::new(4, 3).unwrap();
+    /// let from = square!("e2");
+    /// let to = square!("e4");
     /// let move_type = MoveType::Normal {
     ///     capture: false,
     ///     promotion: None,
@@ -279,13 +280,16 @@ impl MoveInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::{Color, PieceType};
+    use crate::{
+        core::{Color, PieceType},
+        parsing::square,
+    };
 
     #[test]
     fn test_move_display_normal() {
         let piece = Piece::new(Color::White, PieceType::Knight);
-        let from = Square::new(1, 0).unwrap(); // b1
-        let to = Square::new(2, 2).unwrap(); // c3
+        let from = square!("b1");
+        let to = square!("c3");
         let move_type = MoveType::Normal {
             capture: false,
             promotion: None,
@@ -308,8 +312,8 @@ mod tests {
     #[test]
     fn test_move_display_capture() {
         let piece = Piece::new(Color::Black, PieceType::Bishop);
-        let from = Square::new(2, 7).unwrap(); // c8
-        let to = Square::new(5, 4).unwrap(); // f5
+        let from = square!("c8");
+        let to = square!("f5");
         let move_type = MoveType::Normal {
             capture: true,
             promotion: None,
@@ -332,8 +336,8 @@ mod tests {
     #[test]
     fn test_move_display_kingside_castle() {
         let piece = Piece::new(Color::White, PieceType::King);
-        let from = Square::new(4, 0).unwrap(); // e1
-        let to = Square::new(6, 0).unwrap(); // g1
+        let from = square!("e1");
+        let to = square!("g1");
         let move_type = MoveType::Castle {
             side: CastleType::KingSide,
         };
@@ -343,7 +347,7 @@ mod tests {
             to,
             move_type,
             None,
-            Some(Square::new(7, 0).unwrap()), // h1
+            Some(square!("h1")),
             (false, false),
             false,
             false,
@@ -355,8 +359,8 @@ mod tests {
     #[test]
     fn test_move_display_queenside_castle() {
         let piece = Piece::new(Color::Black, PieceType::King);
-        let from = Square::new(4, 7).unwrap(); // e8
-        let to = Square::new(2, 7).unwrap(); // c8
+        let from = square!("e8");
+        let to = square!("c8");
         let move_type = MoveType::Castle {
             side: CastleType::QueenSide,
         };
@@ -366,7 +370,7 @@ mod tests {
             to,
             move_type,
             None,
-            Some(Square::new(0, 7).unwrap()), // a8
+            Some(square!("a8")),
             (false, false),
             false,
             false,
@@ -378,8 +382,8 @@ mod tests {
     #[test]
     fn test_promoting_non_pawn_error() {
         let piece = Piece::new(Color::White, PieceType::Knight);
-        let from = Square::new(6, 7).unwrap(); // g8
-        let to = Square::new(7, 7).unwrap(); // h8
+        let from = square!("g8");
+        let to = square!("h8");
         let move_type = MoveType::Normal {
             capture: false,
             promotion: Some(PieceType::Queen),
@@ -401,8 +405,8 @@ mod tests {
     #[test]
     fn test_castling_non_king_error() {
         let piece = Piece::new(Color::Black, PieceType::Queen);
-        let from = Square::new(4, 7).unwrap(); // e8
-        let to = Square::new(6, 7).unwrap(); // g8
+        let from = square!("e8");
+        let to = square!("g8");
         let move_type = MoveType::Castle {
             side: CastleType::KingSide,
         };
@@ -412,7 +416,7 @@ mod tests {
             to,
             move_type,
             None,
-            Some(Square::new(7, 7).unwrap()), // h8
+            Some(square!("h8")),
             (false, false),
             false,
             false,
@@ -423,8 +427,8 @@ mod tests {
     #[test]
     fn test_castle_with_no_rook_error() {
         let piece = Piece::new(Color::White, PieceType::King);
-        let from = Square::new(4, 0).unwrap(); // e1
-        let to = Square::new(2, 0).unwrap(); // c1
+        let from = square!("e1");
+        let to = square!("c1");
         let move_type = MoveType::Castle {
             side: CastleType::QueenSide,
         };
@@ -445,8 +449,8 @@ mod tests {
     #[test]
     fn test_en_passant_non_pawn_error() {
         let piece = Piece::new(Color::Black, PieceType::Bishop);
-        let from = Square::new(3, 4).unwrap(); // d5
-        let to = Square::new(4, 3).unwrap(); // e4
+        let from = square!("d5");
+        let to = square!("e4");
         let move_type = MoveType::EnPassant;
 
         let mv_result = Move::new(

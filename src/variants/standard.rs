@@ -769,10 +769,7 @@ mod tests {
         variant.move_piece("d5").unwrap();
         variant.move_piece("e5").unwrap();
         variant.move_piece("f5").unwrap();
-        assert_eq!(
-            variant.get_en_passant().unwrap(),
-            Square::new(5, 5).unwrap()
-        );
+        assert_eq!(variant.get_en_passant().unwrap(), square!("f6"));
     }
 
     #[test]

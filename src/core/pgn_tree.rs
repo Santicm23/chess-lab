@@ -286,20 +286,10 @@ impl<T: PartialEq + Clone + Display + Debug> Default for PGNTree<T> {
 }
 
 impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
-    /// Creates a new [PGNTree] with the provided metadata and an empty list of lines
+    /// Creates a new [PGNTree] with the provided variant and an empty list of lines
     ///
     /// # Arguments
-    /// * `event`: The event name
-    /// * `site`: The site name
-    /// * `date`: The date of the game
-    /// * `round`: The round number
-    /// * `white`: The white player name
-    /// * `black`: The black player name
-    /// * `result`: The result of the game
     /// * `variant`: The variant of the game
-    /// * `white_elo`: The white player ELO
-    /// * `black_elo`: The black player ELO
-    /// * `time_control`: The time control of the game
     ///
     /// # Returns
     /// A new [PGNTree]
@@ -308,36 +298,18 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     /// ```
     /// use chess_lab::core::{PGNTree, Move};
     ///
-    /// let tree: PGNTree<Move> = PGNTree::new(
-    ///    "Event".to_string(),
-    ///    "Site".to_string(),
-    ///    "Date".to_string(),
-    ///    "Round".to_string(),
-    ///    "White".to_string(),
-    ///    "Black".to_string(),
-    ///    "Result".to_string(),
-    ///    None,
-    /// );
+    /// let tree: PGNTree<Move> = PGNTree::new(None);
     /// ```
     ///
-    pub fn new(
-        event: String,
-        site: String,
-        date: String,
-        round: String,
-        white: String,
-        black: String,
-        result: String,
-        variant: Option<String>,
-    ) -> PGNTree<T> {
+    pub fn new(variant: Option<String>) -> PGNTree<T> {
         PGNTree {
-            event,
-            site,
-            date,
-            round,
-            white,
-            black,
-            result,
+            event: "".to_string(),
+            site: "".to_string(),
+            date: "".to_string(),
+            round: "".to_string(),
+            white: "".to_string(),
+            black: "".to_string(),
+            result: "".to_string(),
             variant,
             option_metadata: Vec::new(),
             lines: Vec::new(),
@@ -1585,16 +1557,14 @@ mod tests {
 
     #[test]
     fn test_pgn_header() {
-        let tree: PGNTree<Move> = PGNTree::new(
-            "Event".to_string(),
-            "Site".to_string(),
-            "Date".to_string(),
-            "Round".to_string(),
-            "White".to_string(),
-            "Black".to_string(),
-            "Result".to_string(),
-            None,
-        );
+        let mut tree: PGNTree<Move> = PGNTree::new(None);
+        tree.add_metadata("Event", "Event").unwrap();
+        tree.add_metadata("Site", "Site").unwrap();
+        tree.add_metadata("Date", "Date").unwrap();
+        tree.add_metadata("Round", "Round").unwrap();
+        tree.add_metadata("White", "White").unwrap();
+        tree.add_metadata("Black", "Black").unwrap();
+        tree.add_metadata("Result", "Result").unwrap();
 
         assert_eq!(tree.pgn_header(), "[Event \"Event\"]\n[Site \"Site\"]\n[Date \"Date\"]\n[Round \"Round\"]\n[White \"White\"]\n[Black \"Black\"]\n[Result \"Result\"]\n");
     }

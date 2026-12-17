@@ -9,10 +9,9 @@ use crate::errors::SquareOutOfRangeError;
 ///
 /// # Examples
 /// ```
-/// use chess_lab::core::Square;
 /// use chess_lab::parsing::square;
 ///
-/// let sqr = Square::new(0, 0).unwrap();
+/// let sqr = square!("a1");
 ///
 /// assert_eq!(sqr.to_string(), "a1");
 ///
@@ -43,9 +42,9 @@ impl Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr = Square::new(0, 0).unwrap();
+    /// let sqr = square!("a1");
     ///
     /// assert_eq!(sqr.file, 0);
     /// assert_eq!(sqr.rank, 0);
@@ -89,9 +88,9 @@ impl Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr = Square::new(0, 0).unwrap();
+    /// let sqr = square!("a1");
     ///
     /// assert_eq!(sqr.to_bitboard(), 0x0000000000000001);
     /// ```
@@ -139,10 +138,10 @@ impl Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr1 = Square::new(0, 0).unwrap();
-    /// let sqr2 = Square::new(1, 1).unwrap();
+    /// let sqr1 = square!("a1");
+    /// let sqr2 = square!("b2");
     ///
     /// let direction = sqr1.direction(&sqr2);
     ///
@@ -171,9 +170,9 @@ impl ops::Add<(i8, i8)> for &Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr = Square::new(0, 0).unwrap();
+    /// let sqr = square!("a1");
     /// let new_sqr = &sqr + (1, 1);
     ///
     /// assert_eq!(new_sqr.file, 1);
@@ -202,10 +201,10 @@ impl ops::Sub<&Square> for &Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr1 = Square::new(0, 0).unwrap();
-    /// let sqr2 = Square::new(1, 1).unwrap();
+    /// let sqr1 = square!("a1");
+    /// let sqr2 = square!("b2");
     ///
     /// let offset = &sqr1 - &sqr2;
     ///
@@ -233,9 +232,9 @@ impl ops::Sub<(i8, i8)> for &Square {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::Square;
+    /// use chess_lab::parsing::square;
     ///
-    /// let sqr = Square::new(1, 1).unwrap();
+    /// let sqr = square!("b2");
     /// let new_sqr = &sqr - (1, 1);
     ///
     /// assert_eq!(new_sqr.file, 0);
@@ -269,9 +268,9 @@ mod tests {
 
     #[test]
     fn test_square() {
-        let sqr = Square::new(0, 0).unwrap();
+        let sqr = square!("a1");
         assert_eq!(sqr.to_string(), "a1");
-        let sqr = Square::new(7, 7).unwrap();
+        let sqr = square!("h8");
         assert_eq!(sqr.to_string(), "h8");
         let sqr = square!("a1");
         assert_eq!(sqr.file, 0);
@@ -299,9 +298,9 @@ mod tests {
 
     #[test]
     fn test_square_to_bitboard() {
-        let sqr = Square::new(0, 0).unwrap();
+        let sqr = square!("a1");
         assert_eq!(sqr.to_bitboard(), 0x0000000000000001);
-        let sqr = Square::new(7, 7).unwrap();
+        let sqr = square!("h8");
         assert_eq!(sqr.to_bitboard(), 0x8000000000000000);
     }
 
@@ -321,8 +320,8 @@ mod tests {
 
     #[test]
     fn test_square_sub() {
-        let sqr1 = Square::new(1, 1).unwrap();
-        let sqr2 = Square::new(0, 0).unwrap();
+        let sqr1 = square!("b2");
+        let sqr2 = square!("a1");
         let sqr3 = &sqr1 - &sqr2;
         assert_eq!(sqr3.0, 1);
         assert_eq!(sqr3.1, 1);
@@ -330,7 +329,7 @@ mod tests {
 
     #[test]
     fn test_square_add_tuple() {
-        let sqr1 = Square::new(0, 0).unwrap();
+        let sqr1 = square!("a1");
         let sqr2 = (1, 1);
         let sqr3 = &sqr1 + sqr2;
         assert_eq!(sqr3.to_string(), "b2");
@@ -338,7 +337,7 @@ mod tests {
 
     #[test]
     fn test_square_sub_tuple() {
-        let sqr1 = Square::new(1, 1).unwrap();
+        let sqr1 = square!("b2");
         let sqr2 = (1, 1);
         let sqr3 = &sqr1 - sqr2;
         assert_eq!(sqr3.to_string(), "a1");
@@ -346,8 +345,8 @@ mod tests {
 
     #[test]
     fn test_direction() {
-        let sqr1 = Square::new(0, 0).unwrap();
-        let sqr2 = Square::new(1, 1).unwrap();
+        let sqr1 = square!("a1");
+        let sqr2 = square!("b2");
         let dir = sqr1.direction(&sqr2);
         assert_eq!(dir, (1, 1));
     }

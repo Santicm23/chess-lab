@@ -40,10 +40,11 @@ impl MoveInfoError {
     /// ```
     /// # use chess_lab::errors::MoveInfoError;
     /// use chess_lab::core::{Color, PieceType, Square, Move, MoveType, Piece};
+    /// use chess_lab_macros::square;
     ///
     /// let piece = Piece::new(Color::White, PieceType::Pawn);
-    /// let from = Square::new(4, 1).unwrap();
-    /// let to = Square::new(4, 3).unwrap();
+    /// let from = square!("e2");
+    /// let to = square!("e4");
     /// let move_type = MoveType::Normal {
     ///     capture: false,
     ///     promotion: None,
@@ -73,15 +74,17 @@ impl MoveInfoError {
 
 #[cfg(test)]
 mod tests {
-    use crate::core::{Color, MoveType, Piece, PieceType, Square};
+    use chess_lab_macros::square;
+
+    use crate::core::{Color, MoveType, Piece, PieceType};
 
     use super::*;
 
     #[test]
     fn test_move_info_error_creation() {
         let piece = Piece::new(Color::White, PieceType::Pawn);
-        let from = Square::new(4, 1).unwrap();
-        let to = Square::new(4, 3).unwrap();
+        let from = square!("e2");
+        let to = square!("e4");
         let move_type = MoveType::Normal {
             capture: false,
             promotion: None,

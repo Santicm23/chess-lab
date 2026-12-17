@@ -299,11 +299,12 @@ fn king_movement(start_sqr: &Square, end_sqr: &Square) -> bool {
 ///
 /// # Examples
 /// ```
-/// use chess_lab::core::{Color, PieceType, Square, Piece, piece_movement};
+/// use chess_lab::core::{Color, PieceType, Piece, piece_movement};
+/// use chess_lab::parsing::square;
 ///
 /// let piece = Piece::new(Color::White, PieceType::Pawn);
-/// let start_sqr = Square::new(0, 1).unwrap();
-/// let end_sqr = Square::new(0, 2).unwrap();
+/// let start_sqr = square!("a2");
+/// let end_sqr = square!("a3");
 ///
 /// assert_eq!(piece_movement(&piece, &start_sqr, &end_sqr), true);
 /// ```

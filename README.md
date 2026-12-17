@@ -67,7 +67,7 @@ https://deepwiki.com/Santicm23/chess-lab
 - [x] Standard Chess
 - [x] Position-Based Chess
 - [x] Chess960
-- [ ] Three-Check
+- [x] Three-Check
 - [ ] Antichess
 - [ ] Horde
 - [ ] Duck Chess
