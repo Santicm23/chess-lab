@@ -21,3 +21,43 @@ pub fn parse_square(square: &str) -> Result<(u8, u8), ParsingSquareError> {
 
     Ok((file, rank))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_valid_square() {
+        assert_eq!(parse_square("a1").unwrap(), (0, 0));
+        assert_eq!(parse_square("h8").unwrap(), (7, 7));
+        assert_eq!(parse_square("e4").unwrap(), (4, 3));
+    }
+
+    #[test]
+    fn rejects_wrong_length() {
+        assert_eq!(
+            parse_square("e"),
+            Err(ParsingSquareError::InvalidSquare("e".to_string()))
+        );
+        assert_eq!(
+            parse_square("e44"),
+            Err(ParsingSquareError::InvalidSquare("e44".to_string()))
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_file() {
+        assert_eq!(
+            parse_square("i1"),
+            Err(ParsingSquareError::InvalidFile("i".to_string()))
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_rank() {
+        assert_eq!(
+            parse_square("a9"),
+            Err(ParsingSquareError::InvalidRank("9".to_string()))
+        );
+    }
+}

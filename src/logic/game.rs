@@ -1,6 +1,6 @@
 use std::{collections::HashMap, fmt};
 
-use regex::Regex;
+use chess_lab_parsing::{parse_san, SanCastle, SanPiece};
 
 use crate::{
     core::{
@@ -127,7 +127,8 @@ impl Game {
     /// # Example
     /// ```
     /// # use chess_lab::logic::Game;
-    /// let game = Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// assert_eq!(game.to_string(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
@@ -592,135 +593,80 @@ impl Game {
     /// ```
     ///
     pub fn parse_move(&self, move_str: &str) -> Result<ParsedMove, MoveError> {
-        let mut move_str = move_str.to_string();
-        let re =
-            Regex::new(r"^([PNBRQK]?[a-h]?[1-8]?x?[a-h][1-8](=[NBRQ])?|O(-O){1,2})[+#]?").unwrap();
-        if !re.is_match(move_str.as_str()) || move_str.starts_with('x') {
-            return Err(MoveError::Invalid(move_str));
-        }
+        let syntax = parse_san(move_str).map_err(|_| MoveError::Invalid(move_str.to_string()))?;
 
-        if move_str.ends_with('+') || move_str.ends_with('#') {
-            move_str.remove(move_str.len() - 1);
-        }
+        let to_piece_type = |piece: SanPiece| match piece {
+            SanPiece::Pawn => PieceType::Pawn,
+            SanPiece::Knight => PieceType::Knight,
+            SanPiece::Bishop => PieceType::Bishop,
+            SanPiece::Rook => PieceType::Rook,
+            SanPiece::Queen => PieceType::Queen,
+            SanPiece::King => PieceType::King,
+        };
 
-        if move_str.starts_with('O') {
-            let castle_side;
-            let end_sqr;
-            if move_str == "O-O" {
-                if (self.castling_rights & 0b1000 == 0 || !self.is_white_turn)
-                    && (self.castling_rights & 0b0010 == 0 || self.is_white_turn)
-                {
-                    return Err(MoveError::Invalid(move_str));
+        if let Some(side) = syntax.castle {
+            let (castle_side, end_sqr) = match side {
+                SanCastle::KingSide => {
+                    if (self.castling_rights & 0b1000 == 0 || !self.is_white_turn)
+                        && (self.castling_rights & 0b0010 == 0 || self.is_white_turn)
+                    {
+                        return Err(MoveError::Invalid(move_str.to_string()));
+                    }
+                    (
+                        CastleType::KingSide,
+                        if self.is_white_turn {
+                            square!("g1")
+                        } else {
+                            square!("g8")
+                        },
+                    )
                 }
-                castle_side = CastleType::KingSide;
-                end_sqr = if self.is_white_turn {
-                    square!("g1")
-                } else {
-                    square!("g8")
-                };
-            } else if move_str == "O-O-O" {
-                if (self.castling_rights & 0b0100 == 0 || !self.is_white_turn)
-                    && (self.castling_rights & 0b0001 == 0 || self.is_white_turn)
-                {
-                    return Err(MoveError::Invalid(move_str));
+                SanCastle::QueenSide => {
+                    if (self.castling_rights & 0b0100 == 0 || !self.is_white_turn)
+                        && (self.castling_rights & 0b0001 == 0 || self.is_white_turn)
+                    {
+                        return Err(MoveError::Invalid(move_str.to_string()));
+                    }
+                    (
+                        CastleType::QueenSide,
+                        if self.is_white_turn {
+                            square!("c1")
+                        } else {
+                            square!("c8")
+                        },
+                    )
                 }
-                castle_side = CastleType::QueenSide;
-
-                end_sqr = if self.is_white_turn {
-                    square!("c1")
-                } else {
-                    square!("c8")
-                };
-            } else {
-                unreachable!()
-            }
-            Ok((
+            };
+            return Ok((
                 PieceType::King,
                 (None, None),
                 end_sqr,
                 MoveType::Castle { side: castle_side },
-            ))
-        } else {
-            let start_col;
-            let start_rank;
-            let end_sqr;
-            let promotion;
-            let end_sqr_index;
-            let piece = match move_str.chars().next().unwrap() {
-                'N' => PieceType::Knight,
-                'B' => PieceType::Bishop,
-                'R' => PieceType::Rook,
-                'Q' => PieceType::Queen,
-                'K' => PieceType::King,
-                'P' => PieceType::Pawn,
-                _ => {
-                    move_str = format!("P{}", move_str);
-                    PieceType::Pawn
-                }
-            };
-
-            if move_str.contains('=') {
-                if "NBRQK".contains(move_str.chars().next().unwrap()) {
-                    return Err(MoveError::Invalid(move_str));
-                }
-
-                promotion = Some(PieceType::from_char(move_str.chars().last().unwrap()).unwrap());
-                end_sqr =
-                    Square::from_string(&move_str[move_str.len() - 4..move_str.len() - 2]).unwrap();
-                end_sqr_index = move_str.len() - 4;
-
-                if end_sqr.rank != 0 && end_sqr.rank != 7 {
-                    return Err(MoveError::Invalid(move_str));
-                }
-            } else {
-                end_sqr = Square::from_string(&move_str[move_str.len() - 2..]).unwrap();
-                end_sqr_index = move_str.len() - 2;
-                promotion = None;
-            }
-
-            let capture = move_str.contains("x")
-                || self.board.is_ocupied(&end_sqr)
-                || self.en_passant.map_or_else(|| false, |sqr| sqr == end_sqr);
-
-            if end_sqr_index > 1 {
-                if "abcdefgh".contains(move_str.chars().nth(1).unwrap()) {
-                    start_col = Some(move_str.chars().nth(1).unwrap() as u8 - b'a');
-                    if "12345678".contains(move_str.chars().nth(2).unwrap()) {
-                        start_rank = Some(move_str.chars().nth(2).unwrap() as u8 - b'1');
-                    } else {
-                        start_rank = None;
-                    }
-                } else if "12345678".contains(move_str.chars().nth(1).unwrap()) {
-                    start_col = None;
-                    start_rank = Some(move_str.chars().nth(1).unwrap() as u8 - b'1');
-                } else {
-                    start_col = None;
-                    start_rank = None;
-                }
-            } else {
-                start_col = None;
-                start_rank = None;
-            }
-
-            if capture
-                && piece == PieceType::Pawn
-                && self.en_passant.map_or_else(|| false, |sqr| sqr == end_sqr)
-            {
-                return Ok((
-                    PieceType::Pawn,
-                    (start_col, start_rank),
-                    end_sqr,
-                    MoveType::EnPassant,
-                ));
-            }
-
-            Ok((
-                piece,
-                (start_col, start_rank),
-                end_sqr,
-                MoveType::Normal { capture, promotion },
-            ))
+            ));
         }
+
+        let piece = to_piece_type(syntax.piece);
+        let (file, rank) = syntax.to.unwrap();
+        let end_sqr = Square::new(file, rank).unwrap();
+        let promotion = syntax.promotion.map(to_piece_type);
+
+        if promotion.is_some() && end_sqr.rank != 0 && end_sqr.rank != 7 {
+            return Err(MoveError::Invalid(move_str.to_string()));
+        }
+
+        let capture =
+            syntax.capture || self.board.is_ocupied(&end_sqr) || self.en_passant == Some(end_sqr);
+
+        if capture && piece == PieceType::Pawn && self.en_passant == Some(end_sqr) {
+            return Ok((PieceType::Pawn, syntax.from, end_sqr, MoveType::EnPassant));
+        }
+
+        Ok((
+            piece,
+            syntax.from,
+            end_sqr,
+            MoveType::Normal { capture, promotion },
+        ))
     }
 
     /// Check if a move is legal
@@ -1172,7 +1118,8 @@ impl Game {
     /// ```
     /// use chess_lab::logic::Game;
     ///
-    /// let game = Game::from_fen("8/8/8/8/8/4KQ2/8/4k3 b - - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("8/8/8/8/8/4KQ2/8/4k3 b - - 0 1");
     ///
     /// assert!(game.stalemate());
     /// ```
@@ -1197,7 +1144,8 @@ impl Game {
     /// ```
     /// use chess_lab::logic::Game;
     ///
-    /// let game = Game::from_fen("8/8/8/8/8/4K3/8/4kB2 w - - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("8/8/8/8/8/4K3/8/4kB2 w - - 0 1");
     /// assert!(game.insufficient_material());
     /// ```
     ///
@@ -1708,7 +1656,7 @@ mod tests {
 
     use crate::{
         core::{Color, MoveType, PieceType, Square},
-        parsing::square,
+        parsing::{fen, square},
     };
 
     use super::*;
@@ -1746,8 +1694,7 @@ mod tests {
 
     #[test]
     fn test_from_fen() {
-        let game =
-            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(
             game.fen(),
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -2687,7 +2634,7 @@ mod tests {
 
     #[test]
     fn test_stalemate_pgn() {
-        let mut game = Game::from_fen("6k1/8/6K1/5Q2/8/8/8/8 w - - 0 1").unwrap();
+        let mut game: Game = fen!("6k1/8/6K1/5Q2/8/8/8/8 w - - 0 1");
         game.move_piece("Qf6").unwrap();
         println!("{}", game.pgn());
         assert!(game.pgn().contains("[Result \"1/2-1/2\"]"));
@@ -2711,14 +2658,14 @@ mod tests {
 
     #[test]
     fn test_fifty_move_rule() {
-        let mut game = Game::from_fen("8/4P3/8/8/8/4K3/8/4k3 w - - 99 50").unwrap();
+        let mut game: Game = fen!("8/4P3/8/8/8/4K3/8/4k3 w - - 99 50");
         game.move_piece("Kd3").unwrap();
         assert_eq!(game.status, GameStatus::Draw(DrawReason::FiftyMoveRule));
     }
 
     #[test]
     fn test_stalemate() {
-        let mut game = Game::from_fen("8/8/8/8/4Q3/4K3/8/4k3 w - - 0 1").unwrap();
+        let mut game: Game = fen!("8/8/8/8/4Q3/4K3/8/4k3 w - - 0 1");
         game.move_piece("Qd3").unwrap();
         assert!(game.stalemate());
         assert_eq!(game.status, GameStatus::Draw(DrawReason::Stalemate));
@@ -2726,7 +2673,7 @@ mod tests {
 
     #[test]
     fn test_insufficient_material() {
-        let mut game = Game::from_fen("8/8/8/8/8/3pK3/8/4kB2 w - - 0 1").unwrap();
+        let mut game: Game = fen!("8/8/8/8/8/3pK3/8/4kB2 w - - 0 1");
         game.move_piece("Bxd3").unwrap();
         assert!(game.insufficient_material());
         assert_eq!(
@@ -2778,9 +2725,7 @@ mod tests {
 
     #[test]
     fn test_move_ambiguity() {
-        let game =
-            Game::from_fen("r3k1nr/ppq2ppp/2nbp3/3p3b/3P4/2PB1N1P/PP3PP1/RNBQR1K1 w kq - 3 10")
-                .unwrap();
+        let game: Game = fen!("r3k1nr/ppq2ppp/2nbp3/3p3b/3P4/2PB1N1P/PP3PP1/RNBQR1K1 w kq - 3 10");
         assert_eq!(
             game.move_ambiguity(
                 PieceType::Knight,

@@ -100,7 +100,8 @@ impl VariantBuilder for StandardChess {
     /// # use chess_lab::core::VariantBuilder;
     /// # use chess_lab::variants::StandardChess;
     /// let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    /// let game = StandardChess::from_fen(fen).unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: StandardChess = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
     fn from_fen(fen: &str) -> Result<StandardChess, FenError> {
@@ -580,7 +581,10 @@ impl Variant for StandardChess {
 
 #[cfg(test)]
 mod tests {
-    use crate::{core::WinReason, parsing::square};
+    use crate::{
+        core::WinReason,
+        parsing::{fen, square},
+    };
 
     use super::*;
 
@@ -608,7 +612,8 @@ mod tests {
     #[test]
     fn test_from_fen() {
         let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let variant = StandardChess::from_fen(fen).unwrap();
+        let variant: StandardChess =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(variant.fen(), fen);
     }
 
@@ -754,8 +759,7 @@ mod tests {
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "KQkq");
 
-        variant = StandardChess::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1")
-            .unwrap();
+        variant = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "-");
     }

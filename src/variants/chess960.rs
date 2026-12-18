@@ -120,7 +120,8 @@ impl VariantBuilder for Chess960 {
     /// # use chess_lab::core::VariantBuilder;
     /// # use chess_lab::variants::Chess960;
     /// let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    /// let variant = Chess960::from_fen(fen).unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
     fn from_fen(fen: &str) -> Result<Chess960, FenError> {
@@ -589,7 +590,10 @@ impl Variant for Chess960 {
 
 #[cfg(test)]
 mod tests {
-    use crate::{core::WinReason, parsing::square};
+    use crate::{
+        core::WinReason,
+        parsing::{fen, square},
+    };
 
     use super::*;
 
@@ -641,7 +645,7 @@ mod tests {
     #[test]
     fn test_from_fen() {
         let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let variant = Chess960::from_fen(fen).unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(variant.fen(), fen);
     }
 
@@ -670,8 +674,8 @@ mod tests {
 
     #[test]
     fn test_move_piece() {
-        let mut variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let mut variant: Chess960 =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let status = variant.move_piece("e4").unwrap();
         assert_eq!(status, GameStatus::InProgress);
         assert_eq!(
@@ -682,8 +686,7 @@ mod tests {
 
     #[test]
     fn test_get_piece_at() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let piece = variant.get_piece_at(square!("e2"));
         assert!(piece.is_some());
         assert_eq!(piece.unwrap().to_string(), "P");
@@ -691,16 +694,15 @@ mod tests {
 
     #[test]
     fn test_get_legal_moves() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let legal_moves = variant.get_legal_moves(square!("e2"));
         assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     }
 
     #[test]
     fn test_undo_redo() {
-        let mut variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let mut variant: Chess960 =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         variant.move_piece("e4").unwrap();
         variant.undo();
         assert_eq!(
@@ -761,8 +763,7 @@ mod tests {
 
     #[test]
     fn test_minified_fen() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let minified_fen = variant.get_minified_fen();
         assert_eq!(minified_fen, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
     }
@@ -793,8 +794,7 @@ mod tests {
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "KQkq");
 
-        variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1").unwrap();
+        variant = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "-");
     }

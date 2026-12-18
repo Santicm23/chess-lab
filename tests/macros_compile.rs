@@ -1,0 +1,6 @@
+#[test]
+fn macro_compile_failures() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/ui/square_invalid.rs");
+    t.compile_fail("tests/ui/fen_invalid.rs");
+}

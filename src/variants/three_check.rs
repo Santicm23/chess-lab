@@ -97,7 +97,8 @@ impl VariantBuilder for ThreeCheckChess {
     /// # use chess_lab::core::VariantBuilder;
     /// # use chess_lab::variants::ThreeCheckChess;
     /// let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    /// let game = ThreeCheckChess::from_fen(fen).unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: ThreeCheckChess = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
     fn from_fen(fen: &str) -> Result<Self, FenError> {
@@ -611,7 +612,10 @@ impl Variant for ThreeCheckChess {
 
 #[cfg(test)]
 mod tests {
-    use crate::{core::DrawReason, parsing::square};
+    use crate::{
+        core::DrawReason,
+        parsing::{fen, square},
+    };
 
     use super::*;
 
@@ -641,7 +645,8 @@ mod tests {
     #[test]
     fn test_from_fen() {
         let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let variant = ThreeCheckChess::from_fen(fen).unwrap();
+        let variant: ThreeCheckChess =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(variant.fen(), fen);
     }
 
@@ -792,9 +797,7 @@ mod tests {
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "KQkq");
 
-        variant =
-            ThreeCheckChess::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1")
-                .unwrap();
+        variant = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "-");
     }
@@ -842,7 +845,7 @@ mod tests {
 
     #[test]
     fn test_check_increments_counter() {
-        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1").unwrap();
+        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
 
         let status = game.move_piece("Qe7+").unwrap();
 
@@ -852,7 +855,7 @@ mod tests {
 
     #[test]
     fn test_third_check_wins() {
-        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1").unwrap();
+        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
         game.checks = (2, 0);
 
         let status = game.move_piece("Qe7+").unwrap();
@@ -863,7 +866,7 @@ mod tests {
 
     #[test]
     fn test_undo_redo_adjusts_checks() {
-        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1").unwrap();
+        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
 
         game.move_piece("Qe7+").unwrap();
         assert_eq!(game.checks, (1, 0));

@@ -23,8 +23,9 @@ assert!(game.pgn().contains("1. e4 e5"));
 use chess_lab::core::VariantBuilder;
 use chess_lab::variants::StandardChess;
 
-let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-let game = StandardChess::from_fen(fen).unwrap();
+use chess_lab::parsing::fen;
+
+let game: StandardChess = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 
 assert_eq!(game.fen(), fen);
 ```

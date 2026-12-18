@@ -6,4 +6,4 @@ pub mod fen;
 /// PGN parsing helpers.
 pub mod pgn;
 
-pub use chess_lab_macros::square;
+pub use chess_lab_macros::{fen, square};

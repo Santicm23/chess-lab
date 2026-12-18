@@ -1,0 +1,6 @@
+error: FEN must have 6 space-separated fields, found 2.
+       Expected: <pieces> <turn> <castling> <en-passant> <halfmove> <fullmove>
+ --> tests/ui/fen_invalid.rs:3:18
+  |
+3 |     let _ = fen!("bad fen");
+  |                  ^^^^^^^^^

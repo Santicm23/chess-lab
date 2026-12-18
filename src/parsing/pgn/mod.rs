@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use pest::{iterators::Pair, Parser};
-use pest_derive::Parser;
+use chess_lab_parsing::{parse_pgn_document, PgnNode, PgnRule};
 
 use crate::{
     core::{Variant, VariantBuilder},
@@ -10,68 +9,51 @@ use crate::{
     variants::StandardChess,
 };
 
-/// PGN parser struct that uses the pest library to parse PGN strings
-#[derive(Parser)]
-#[grammar = "./src/parsing/pgn/pgn.pest"]
-struct PGNParser;
-
-/// Parse a multiple games PGN string into a vector of [Game] structs
+/// Parse a multiple games PGN string into a vector of variants.
 ///
 /// # Arguments
 /// * `input` - A string slice that holds the PGN string to be parsed
 ///
 /// # Returns
 /// A `Result<Vec<T>, PGNError>` object
-/// * `Ok(Vec<Game>)` - A vector of [Game] structs with the parsed PGNs
-/// * `Err(PGNError)` - A [PGNError] with the reason why the PGN string could not be parsed
-///
 pub fn parse_multiple_pgn<T: Variant>(input: &str) -> Result<Vec<T>, PGNError> {
-    let pair = PGNParser::parse(Rule::pgn_file, input)
-        .map_err(|e| PGNError::InvalidPgn(e.to_string()))?
-        .next()
-        .ok_or(PGNError::InvalidPgn(input.to_string()))?;
+    let document =
+        parse_pgn_document(input).map_err(|err| PGNError::InvalidPgn(err.to_string()))?;
 
     let mut games = Vec::new();
-
-    for pgn in pair.into_inner() {
-        if !matches!(pgn.as_rule(), Rule::pgn) {
-            continue;
-        }
+    for pgn in &document.games {
         games.push(parse_single_pgn(pgn)?);
     }
 
-    let mut variants: Vec<T> = Vec::new();
-
-    for game in games.iter() {
+    let mut variants = Vec::new();
+    for game in &games {
         if game.get_variant() != T::name()
             && !(T::name() == StandardChess::name() && game.get_variant() == "From Position")
         {
             return Err(PGNError::InvalidVariant(game.get_variant(), T::name()));
         }
-        let variant = T::new(game.clone());
-        variants.push(variant);
+        variants.push(T::new(game.clone()));
     }
 
     Ok(variants)
 }
 
-/// Parse a PGN string into a Game struct
+/// Parse a PGN string into a variant.
 ///
 /// # Arguments
 /// * `input` - A string slice that holds the PGN to be parsed
 ///
 /// # Returns
 /// A `Result<T, PGNError>` object
-/// * `Ok(Game)` - A Game struct with the parsed PGN
-/// * `Err(PgnError)` - An error with the reason why the PGN could not be parsed
-///
 pub fn parse_pgn<T: Variant>(input: &str) -> Result<T, PGNError> {
-    let pair = PGNParser::parse(Rule::pgn, input)
-        .map_err(|_| PGNError::InvalidPgn(input.to_string()))?
-        .next()
-        .ok_or(PGNError::InvalidPgn(input.to_string()))?;
+    let document =
+        parse_pgn_document(input).map_err(|err| PGNError::InvalidPgn(err.to_string()))?;
+    let pgn = document
+        .games
+        .first()
+        .ok_or_else(|| PGNError::InvalidPgn(input.to_string()))?;
 
-    let game = parse_single_pgn(pair)?;
+    let game = parse_single_pgn(pgn)?;
     if game.get_variant() != T::name()
         && !(T::name() == StandardChess::name() && game.get_variant() == "From Position")
     {
@@ -81,55 +63,17 @@ pub fn parse_pgn<T: Variant>(input: &str) -> Result<T, PGNError> {
     Ok(T::new(game))
 }
 
-/// Plays a sequence of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `sequence` - A Pair<Rule> that holds the sequence of moves to be played
-///
-fn parse_sequence(game: &mut Game, sequence: Pair<Rule>) {
-    for subsequence in sequence.into_inner() {
-        match subsequence.as_rule() {
-            Rule::line => {
-                parse_line(game, subsequence);
-            }
-            Rule::white_sequence => {
-                parse_white_sequence(game, subsequence);
-            }
-            Rule::black_sequence => {
-                parse_black_sequence(game, subsequence);
-            }
-            _ => unreachable!(),
-        }
-    }
-}
-
-/// Parse a PGN rule into a Game struct
-///
-/// # Arguments
-/// * `pgn` - A Pair<Rule> that holds the PGN to be parsed
-///
-/// # Returns
-/// A `Result<Game, PGNError>` object
-/// * `Ok(Game)` - A Game struct with the parsed PGN
-/// * `Err(PgnError)` - An error with the reason why the PGN could not be parsed
-///
-fn parse_single_pgn(pgn: Pair<Rule>) -> Result<Game, PGNError> {
+/// Builds a [Game] from a parsed PGN syntax tree.
+fn parse_single_pgn(pgn: &PgnNode) -> Result<Game, PGNError> {
     let mut game = Game::default();
-
     let mut metadata = HashMap::new();
 
-    for record in pgn.into_inner() {
-        match record.as_rule() {
-            Rule::metadata => {
-                let mut pairs = record.into_inner();
-                let key = pairs.next().unwrap().as_span().as_str();
-                let op_value = pairs.next();
-                let value = if let Some(val) = op_value {
-                    val.as_span().as_str()
-                } else {
-                    ""
-                };
+    for record in &pgn.children {
+        match record.rule {
+            PgnRule::Metadata => {
+                let mut pairs = record.children.iter();
+                let key = pairs.next().unwrap().text.as_str();
+                let value = pairs.next().map_or("", |node| node.text.as_str());
 
                 if !metadata.contains_key(key) {
                     metadata.insert(key, value);
@@ -138,16 +82,15 @@ fn parse_single_pgn(pgn: Pair<Rule>) -> Result<Game, PGNError> {
                     game = Game::from_fen(value)?;
                 }
             }
-            Rule::sequence => {
-                metadata.iter().for_each(|(key, value)| {
-                    if let Err(e) = game.history.add_metadata(key, value) {
-                        eprintln!("Warning: {}", e);
+            PgnRule::Sequence => {
+                for (key, value) in &metadata {
+                    if let Err(err) = game.history.add_metadata(key, value) {
+                        eprintln!("Warning: {err}");
                     }
-                });
+                }
                 parse_sequence(&mut game, record);
             }
-            Rule::result => (),
-            Rule::COMMENT => (),
+            PgnRule::Result | PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
@@ -155,92 +98,78 @@ fn parse_single_pgn(pgn: Pair<Rule>) -> Result<Game, PGNError> {
     Ok(game)
 }
 
-/// Plays a white variation of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `white_sequence` - A Pair<Rule> that holds the white sequence of moves to be played
-///
-fn parse_white_sequence(game: &mut Game, white_sequence: Pair<Rule>) {
-    for mov_type in white_sequence.into_inner() {
-        match mov_type.as_rule() {
-            Rule::partial_move => {
-                parse_partial_move(game, mov_type);
-            }
-            Rule::full_move => {
-                parse_full_move(game, mov_type);
-            }
-            Rule::half_sequence => {
-                parse_half_sequence(game, mov_type);
-            }
-            Rule::multi_subsequence => {
-                parse_multi_subsequence(game, mov_type);
-            }
-            Rule::COMMENT => (),
+/// Replays every item in a PGN sequence.
+fn parse_sequence(game: &mut Game, sequence: &PgnNode) {
+    for node in &sequence.children {
+        match node.rule {
+            PgnRule::Line => parse_line(game, node),
+            PgnRule::WhiteSequence => parse_white_sequence(game, node),
+            PgnRule::BlackSequence => parse_black_sequence(game, node),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a black variation of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `black_sequence` - A Pair<Rule> that holds the black sequence of moves to be played
-///
-fn parse_black_sequence(game: &mut Game, black_sequence: Pair<Rule>) {
-    for mov_type in black_sequence.into_inner() {
-        match mov_type.as_rule() {
-            Rule::full_move => {
-                parse_full_move(game, mov_type);
-            }
-            Rule::sequence => {
-                parse_sequence(game, mov_type);
-            }
-            Rule::multi_half_subsequence => {
-                parse_multi_half_subsequence(game, mov_type);
-            }
-            Rule::COMMENT => (),
+/// Replays a line of full and partial moves.
+fn parse_line(game: &mut Game, line: &PgnNode) {
+    for node in &line.children {
+        match node.rule {
+            PgnRule::PartialMove => parse_partial_move(game, node),
+            PgnRule::FullMove => parse_full_move(game, node),
+            PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a multi subsequence of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `multi_subsequence` - A Pair<Rule> that holds the multi subsequence of moves to be played
-///
-fn parse_multi_subsequence(game: &mut Game, multi_subsequence: Pair<Rule>) {
-    for subsequence in multi_subsequence.into_inner() {
-        match subsequence.as_rule() {
-            Rule::subsequence => {
-                parse_subsequence(game, subsequence.clone());
-            }
-            Rule::COMMENT => (),
+/// Replays a white sequence, including its variations.
+fn parse_white_sequence(game: &mut Game, sequence: &PgnNode) {
+    for node in &sequence.children {
+        match node.rule {
+            PgnRule::PartialMove => parse_partial_move(game, node),
+            PgnRule::FullMove => parse_full_move(game, node),
+            PgnRule::HalfSequence => parse_half_sequence(game, node),
+            PgnRule::MultiSubsequence => parse_multi_subsequence(game, node),
+            PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a sub variation of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `subsequence` - A Pair<Rule> that holds the subsequence of moves to be played
-///
-fn parse_subsequence(game: &mut Game, subsequence: Pair<Rule>) {
-    let sequence = subsequence.into_inner().next().unwrap();
+/// Replays a black sequence, including its variations.
+fn parse_black_sequence(game: &mut Game, sequence: &PgnNode) {
+    for node in &sequence.children {
+        match node.rule {
+            PgnRule::FullMove => parse_full_move(game, node),
+            PgnRule::Sequence => parse_sequence(game, node),
+            PgnRule::MultiHalfSubsequence => parse_multi_half_subsequence(game, node),
+            PgnRule::Comment => (),
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// Replays a group of parenthesized variations.
+fn parse_multi_subsequence(game: &mut Game, node: &PgnNode) {
+    for child in &node.children {
+        match child.rule {
+            PgnRule::Subsequence => parse_subsequence(game, child),
+            PgnRule::Comment => (),
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// Replays a single parenthesized variation and returns to the main line.
+fn parse_subsequence(game: &mut Game, subsequence: &PgnNode) {
+    let sequence = subsequence.children.first().unwrap();
 
     game.undo();
 
     let root_fullmove_number = game.fullmove_number;
-
     parse_sequence(game, sequence);
 
     let mut fullmove_number = game.fullmove_number;
-
     while root_fullmove_number != fullmove_number && game.fen() != game.starting_fen {
         game.undo();
         fullmove_number = game.fullmove_number;
@@ -250,57 +179,35 @@ fn parse_subsequence(game: &mut Game, subsequence: Pair<Rule>) {
     game.redo();
 }
 
-/// Plays a multi half subsequence of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `multi_half_subsequence` - A Pair<Rule> that holds the multi half subsequence of moves to be played
-///
-fn parse_multi_half_subsequence(game: &mut Game, multi_half_subsequence: Pair<Rule>) {
-    for half_subsequence in multi_half_subsequence.into_inner() {
-        match half_subsequence.as_rule() {
-            Rule::half_subsequence => {
-                parse_half_subsequence(game, half_subsequence);
-            }
-            Rule::COMMENT => (),
+/// Replays a group of variations starting with a half move.
+fn parse_multi_half_subsequence(game: &mut Game, node: &PgnNode) {
+    for child in &node.children {
+        match child.rule {
+            PgnRule::HalfSubsequence => parse_half_subsequence(game, child),
+            PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a sub variation of moves in a game that starts with a half move
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `half_subsequence` - A Pair<Rule> that holds the half subsequence of moves to be played
-///
-fn parse_half_sequence(game: &mut Game, half_sequence: Pair<Rule>) {
-    for pair in half_sequence.into_inner() {
-        match pair.as_rule() {
-            Rule::r#move => {
-                let mov = pair.as_span().as_str();
-                game.move_piece(mov).unwrap();
+/// Replays moves in a half-sequence.
+fn parse_half_sequence(game: &mut Game, sequence: &PgnNode) {
+    for node in &sequence.children {
+        match node.rule {
+            PgnRule::Move => {
+                game.move_piece(&node.text).unwrap();
             }
-            Rule::half_move => {
-                parse_half_move(game, pair);
-            }
-            Rule::sequence => {
-                parse_sequence(game, pair);
-            }
-            Rule::COMMENT => (),
+            PgnRule::HalfMove => parse_half_move(game, node),
+            PgnRule::Sequence => parse_sequence(game, node),
+            PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a sub variation of moves in a game that starts with a half move
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `half_subsequence` - A Pair<Rule> that holds the half subsequence of moves to be played
-///
-fn parse_half_subsequence(game: &mut Game, half_subsequence: Pair<Rule>) {
-    let half_sequence = half_subsequence.into_inner().next().unwrap();
+/// Replays a parenthesized half-move variation and returns to the main line.
+fn parse_half_subsequence(game: &mut Game, subsequence: &PgnNode) {
+    let half_sequence = subsequence.children.first().unwrap();
 
     game.undo();
     let first_fen = game.fen();
@@ -308,7 +215,6 @@ fn parse_half_subsequence(game: &mut Game, half_subsequence: Pair<Rule>) {
     parse_half_sequence(game, half_sequence);
 
     game.undo();
-
     while game.fen() != first_fen {
         game.undo();
     }
@@ -316,82 +222,40 @@ fn parse_half_subsequence(game: &mut Game, half_subsequence: Pair<Rule>) {
     game.redo();
 }
 
-/// Plays a line of moves in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `line` - A Pair<Rule> that holds the line of moves to be played
-///
-fn parse_line(game: &mut Game, line: Pair<Rule>) {
-    for mov_type in line.into_inner() {
-        match mov_type.as_rule() {
-            Rule::partial_move => {
-                parse_partial_move(game, mov_type);
+/// Replays a partial (white-only) move.
+fn parse_partial_move(game: &mut Game, partial_move: &PgnNode) {
+    for node in &partial_move.children {
+        match node.rule {
+            PgnRule::Move => {
+                game.move_piece(&node.text).unwrap();
             }
-            Rule::full_move => {
-                parse_full_move(game, mov_type);
-            }
-            Rule::COMMENT => (),
+            PgnRule::MoveNumber | PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a partial move in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `partial_move` - A Pair<Rule> that holds the partial move to be played
-///
-fn parse_partial_move(game: &mut Game, partial_move: Pair<Rule>) {
-    for part in partial_move.into_inner() {
-        match part.as_rule() {
-            Rule::r#move => {
-                let mov = part.as_span().as_str();
-                game.move_piece(mov).unwrap();
+/// Replays a half move with a second move number.
+fn parse_half_move(game: &mut Game, half_move: &PgnNode) {
+    for node in &half_move.children {
+        match node.rule {
+            PgnRule::Move => {
+                game.move_piece(&node.text).unwrap();
             }
-            Rule::move_number | Rule::COMMENT => (),
-            _ => {
-                println!("{:?}", part);
-                unreachable!()
-            }
-        }
-    }
-}
-
-/// Plays a half move in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `half_move` - A Pair<Rule> that holds the half move to be played
-///
-fn parse_half_move(game: &mut Game, half_move: Pair<Rule>) {
-    for part in half_move.into_inner() {
-        match part.as_rule() {
-            Rule::r#move => {
-                let mov = part.as_span().as_str();
-                game.move_piece(mov).unwrap();
-            }
-            Rule::second_move_number | Rule::COMMENT => (),
+            PgnRule::SecondMoveNumber | PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
 }
 
-/// Plays a full move in a game
-///
-/// # Arguments
-/// * `game` - A mutable reference to a Game struct
-/// * `full_move` - A Pair<Rule> that holds the full move to be played
-///
-fn parse_full_move(game: &mut Game, full_move: Pair<Rule>) {
-    for part in full_move.into_inner() {
-        match part.as_rule() {
-            Rule::r#move => {
-                let mov = part.as_span().as_str();
-                game.move_piece(mov).unwrap();
+/// Replays a full move number with both sides' moves.
+fn parse_full_move(game: &mut Game, full_move: &PgnNode) {
+    for node in &full_move.children {
+        match node.rule {
+            PgnRule::Move => {
+                game.move_piece(&node.text).unwrap();
             }
-            Rule::move_number | Rule::COMMENT => (),
+            PgnRule::MoveNumber | PgnRule::Comment => (),
             _ => unreachable!(),
         }
     }
