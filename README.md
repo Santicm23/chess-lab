@@ -86,4 +86,4 @@ https://deepwiki.com/Santicm23/chess-lab
 - [ ] Atomic
 
 ## Created by
-- [Santiago Castro Muñoz](https://santicm.com)
+- [Santiago Castro Muñoz](https://santicm.dev)
