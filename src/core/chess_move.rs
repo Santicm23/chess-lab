@@ -78,9 +78,9 @@ impl Move {
     /// Creates a new [Move]
     ///
     /// # Arguments
-    /// * `piece`: The [Piece](piece) that is moving
-    /// * `from`: The [Square](square) the [Piece](piece) is moving from
-    /// * `to`: The [Square](square) the [Piece](piece) is moving to
+    /// * `piece`: The [Piece] that is moving
+    /// * `from`: The [Square] the [Piece] is moving from
+    /// * `to`: The [Square] the [Piece] is moving to
     /// * `move_type`: The [type](MoveType) of the move
     /// * `details`: The [MoveDetails] for the move
     ///
