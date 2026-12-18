@@ -1,10 +1,47 @@
-use regex::Regex;
+use chess_lab_parsing::{parse_fen_fields, validate_piece_placement, FenColor};
 
 use crate::{
-    core::{Piece, Position},
+    core::{Piece, Square, VariantBuilder},
     errors::{Chess960SPIDError, FenError},
     logic::{Board, Game},
 };
+
+/// A type that can be constructed from a FEN string.
+///
+/// This lets the `fen!` macro infer the requested type from context, for
+/// example `let game: Game = fen!("...");` or
+/// `let variant: StandardChess = fen!("...");`.
+pub trait FromFen<'a>: Sized {
+    /// Constructs `Self` from `fen`, returning an error if parsing fails.
+    fn from_fen(fen: &'a str) -> Result<Self, FenError>;
+}
+
+impl<'a> FromFen<'a> for &'a str {
+    fn from_fen(fen: &'a str) -> Result<Self, FenError> {
+        Ok(fen)
+    }
+}
+
+impl<'a> FromFen<'a> for Game {
+    fn from_fen(fen: &'a str) -> Result<Self, FenError> {
+        crate::logic::Game::from_fen(fen)
+    }
+}
+
+impl<'a, T: VariantBuilder> FromFen<'a> for T {
+    fn from_fen(fen: &'a str) -> Result<Self, FenError> {
+        <T as VariantBuilder>::from_fen(fen)
+    }
+}
+
+/// Constructs a value of the type inferred from context from a FEN string.
+///
+/// This is the runtime half of the `fen!` macro. The macro validates string
+/// literals at compile time, so this only panics for type-specific failures.
+pub fn from_fen<'a, T: FromFen<'a>>(fen: &'a str) -> T {
+    <T as FromFen<'a>>::from_fen(fen)
+        .unwrap_or_else(|err| panic!("failed to construct value from FEN: {err}"))
+}
 
 /// Creates a new game from a FEN string
 ///
@@ -18,16 +55,13 @@ use crate::{
 /// # Example
 /// ```
 /// # use chess_lab::logic::Game;
-/// let game = Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+/// use chess_lab::parsing::fen;
+/// let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 /// assert_eq!(game.to_string(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 /// ```
 ///
 pub fn parse_fen(fen: &str) -> Result<Game, FenError> {
-    let re = Regex::new(r"^([1-8PpNnBbRrQqKk]{1,8}/){7}[1-8PpNnBbRrQqKk]{1,8} [wb] (-|[KQkq]{1,4}) (-|[a-h][1-8]) \d+ ([1-9]\d*)$").unwrap();
-
-    if !re.is_match(fen) {
-        return Err(FenError::new(fen.to_string()));
-    }
+    let fields = parse_fen_fields(fen).map_err(|_| FenError::new(fen.to_string()))?;
 
     let mut game = Game::default();
     game.starting_fen = fen.to_string();
@@ -35,24 +69,20 @@ pub fn parse_fen(fen: &str) -> Result<Game, FenError> {
     game.prev_positions.clear();
     game.prev_positions.insert(get_fen_reduced(&game.fen()), 1);
 
-    let parts = fen.split(' ').collect::<Vec<&str>>();
-    game.board = Board::new(parts[0])?;
-    game.is_white_turn = parts[1] == "w";
-    game.castling_rights = parts[2].chars().fold(0, |acc, c| match c {
+    game.board = Board::new(fields.placement)?;
+    game.is_white_turn = fields.turn == FenColor::White;
+    game.castling_rights = fields.castling.chars().fold(0, |acc, c| match c {
         'K' => acc | 0b1000,
         'Q' => acc | 0b0100,
         'k' => acc | 0b0010,
         'q' => acc | 0b0001,
         _ => 0,
     });
-
-    game.en_passant = if parts[3] == "-" {
-        None
-    } else {
-        Some(Position::from_string(parts[3]).unwrap())
-    };
-    game.halfmove_clock = parts[4].parse::<u32>().unwrap();
-    game.fullmove_number = parts[5].parse::<u32>().unwrap();
+    game.en_passant = fields
+        .en_passant
+        .map(|(file, rank)| Square::new(file, rank).unwrap());
+    game.halfmove_clock = fields.halfmove;
+    game.fullmove_number = fields.fullmove;
 
     Ok(game)
 }
@@ -94,8 +124,8 @@ fn back_rank_pieces_from_chess960_spid(spid: u16) -> Result<String, Chess960SPID
         .enumerate()
         .filter_map(|(idx, piece)| if piece.is_none() { Some(idx) } else { None })
         .collect();
-    let queen_pos = empty.remove(queen_index);
-    pieces[queen_pos] = Some('Q');
+    let queen_sqr = empty.remove(queen_index);
+    pieces[queen_sqr] = Some('Q');
 
     let knight_table = [
         (0, 1),
@@ -116,10 +146,10 @@ fn back_rank_pieces_from_chess960_spid(spid: u16) -> Result<String, Chess960SPID
         .enumerate()
         .filter_map(|(idx, piece)| if piece.is_none() { Some(idx) } else { None })
         .collect();
-    let knight1_pos = empty[n1];
-    let knight2_pos = empty[n2];
-    pieces[knight1_pos] = Some('N');
-    pieces[knight2_pos] = Some('N');
+    let knight1_sqr = empty[n1];
+    let knight2_sqr = empty[n2];
+    pieces[knight1_sqr] = Some('N');
+    pieces[knight2_sqr] = Some('N');
 
     let mut remaining: Vec<usize> = pieces
         .iter()
@@ -198,24 +228,20 @@ pub(crate) fn get_minified_fen(fen: &str) -> String {
 /// * `Err(FenError)`: If the FEN string is invalid
 ///
 pub fn parse_minified_fen(fen: &str) -> Result<Board, FenError> {
-    let re = Regex::new(r"^([1-8PpNnBbRrQqKk]{1,8}/){7}[1-8PpNnBbRrQqKk]{1,8}$").unwrap(); // safe unwrap
-
-    if !re.is_match(fen) {
-        return Err(FenError::new(fen.to_string()));
-    }
+    validate_piece_placement(fen).map_err(|_| FenError::new(fen.to_string()))?;
 
     let mut board = Board::empty();
     let ranks = fen.split('/').collect::<Vec<&str>>();
 
-    let mut row = 8;
-    for rank in ranks {
-        row -= 1;
+    let mut rank = 8;
+    for r in ranks {
+        rank -= 1;
 
-        let mut col = 0;
-        for c in rank.chars() {
+        let mut file = 0;
+        for c in r.chars() {
             match c {
                 '1'..='8' => {
-                    col += c.to_digit(10).unwrap() as u8;
+                    file += c.to_digit(10).unwrap() as u8;
                 }
                 _ => {
                     let piece = Piece::from_fen(c).unwrap();
@@ -223,11 +249,11 @@ pub fn parse_minified_fen(fen: &str) -> Result<Board, FenError> {
                     board
                         .set_piece(
                             piece,
-                            &Position::new(col, row).map_err(|_| FenError::new(fen.to_string()))?,
+                            &Square::new(file, rank).map_err(|_| FenError::new(fen.to_string()))?,
                         )
                         .unwrap();
 
-                    col += 1;
+                    file += 1;
                 }
             }
         }
@@ -237,12 +263,13 @@ pub fn parse_minified_fen(fen: &str) -> Result<Board, FenError> {
 
 #[cfg(test)]
 mod tests {
+    use crate::parsing::{fen, square};
+
     use super::*;
 
     #[test]
     fn test_fen() {
-        let game =
-            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(
             game.fen(),
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -253,6 +280,22 @@ mod tests {
     fn test_invalid_fen() {
         let game = Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0");
         assert!(game.is_err());
+    }
+
+    #[test]
+    fn test_shared_fen_validation_rejects_invalid_fields() {
+        assert!(Game::from_fen("8/8/8/8/8/8/8/4K2k w KK - 0 1").is_err());
+        assert!(Game::from_fen("8/8/8/8/8/8/8/4K2k w - e4 0 1").is_err());
+        assert!(Game::from_fen("8/8/8/8/8/8/8/4K3 w - - 0 1").is_err());
+        assert!(Game::from_fen("8/8/8/8/8/8/8/4K2k x - - 0 1").is_err());
+        assert!(Game::from_fen("8/8/8/8/8/8/8/4K2k w - - 151 1").is_err());
+    }
+
+    #[test]
+    fn test_invalid_fen_error_keeps_input() {
+        let fen = "8/8/8/8/8/8/8/4K2k x - - 0 1";
+        let error = Game::from_fen(fen).unwrap_err();
+        assert_eq!(error.fen, fen);
     }
 
     #[test]
@@ -295,13 +338,12 @@ mod tests {
 
     #[test]
     fn test_en_passant_fen() {
-        let game =
-            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1").unwrap();
+        let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1");
         assert_eq!(
             game.fen(),
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 0 1"
         );
-        assert_eq!(game.en_passant, Some(Position::from_string("e3").unwrap()));
+        assert_eq!(game.en_passant, Some(square!("e3")));
     }
 
     #[test]
@@ -317,5 +359,12 @@ mod tests {
     fn test_invalid_minified_fen() {
         let board = parse_minified_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR/8");
         assert!(board.is_err());
+    }
+
+    #[test]
+    fn test_shared_placement_validation_rejects_invalid_boards() {
+        assert!(parse_minified_fen("8/8/8/8/8/8/8/8").is_err());
+        assert!(parse_minified_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN").is_err());
+        assert!(parse_minified_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR/8").is_err());
     }
 }

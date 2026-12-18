@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    core::{GameStatus, MoveInfo, Position},
+    core::{GameStatus, MoveInfo, Square},
     errors::PGNMetadataError,
 };
 
@@ -61,9 +61,9 @@ pub(crate) enum OptionPGNMetadata {
     /// The sub-variation name
     SubVariation(String),
     /// The ECO code
-    ECO(String),
+    Eco(String),
     /// The NIC code
-    NIC(String),
+    Nic(String),
 
     // Time and date metadata
     /// The time
@@ -77,7 +77,7 @@ pub(crate) enum OptionPGNMetadata {
     /// The setup flag
     SetUp(String),
     /// The FEN string
-    FEN(String),
+    Fen(String),
 
     // Other metadata
     /// The annotator name
@@ -120,13 +120,13 @@ impl OptionPGNMetadata {
             "Opening" => Some(OptionPGNMetadata::Opening(value.to_string())),
             "Variation" => Some(OptionPGNMetadata::Variation(value.to_string())),
             "SubVariation" => Some(OptionPGNMetadata::SubVariation(value.to_string())),
-            "ECO" => Some(OptionPGNMetadata::ECO(value.to_string())),
-            "NIC" => Some(OptionPGNMetadata::NIC(value.to_string())),
+            "ECO" => Some(OptionPGNMetadata::Eco(value.to_string())),
+            "NIC" => Some(OptionPGNMetadata::Nic(value.to_string())),
             "Time" => Some(OptionPGNMetadata::Time(value.to_string())),
             "UTCDate" => Some(OptionPGNMetadata::UTCDate(value.to_string())),
             "UTCTime" => Some(OptionPGNMetadata::UTCTime(value.to_string())),
             "SetUp" => Some(OptionPGNMetadata::SetUp(value.to_string())),
-            "FEN" => Some(OptionPGNMetadata::FEN(value.to_string())),
+            "FEN" => Some(OptionPGNMetadata::Fen(value.to_string())),
             "Annotator" => Some(OptionPGNMetadata::Annotator(value.to_string())),
             "Mode" => Some(OptionPGNMetadata::Mode(value.to_string())),
             "PlyCount" => value.parse().ok().map(OptionPGNMetadata::PlyCount),
@@ -170,13 +170,13 @@ impl Display for OptionPGNMetadata {
             OptionPGNMetadata::SubVariation(sub_variation) => {
                 write!(f, "[SubVariation \"{}\"]", sub_variation)
             }
-            OptionPGNMetadata::ECO(eco) => write!(f, "[ECO \"{}\"]", eco),
-            OptionPGNMetadata::NIC(nic) => write!(f, "[NIC \"{}\"]", nic),
+            OptionPGNMetadata::Eco(eco) => write!(f, "[ECO \"{}\"]", eco),
+            OptionPGNMetadata::Nic(nic) => write!(f, "[NIC \"{}\"]", nic),
             OptionPGNMetadata::Time(time) => write!(f, "[Time \"{}\"]", time),
             OptionPGNMetadata::UTCDate(utc_date) => write!(f, "[UTCDate \"{}\"]", utc_date),
             OptionPGNMetadata::UTCTime(utc_time) => write!(f, "[UTCTime \"{}\"]", utc_time),
             OptionPGNMetadata::SetUp(set_up) => write!(f, "[SetUp \"{}\"]", set_up),
-            OptionPGNMetadata::FEN(fen) => write!(f, "[FEN \"{}\"]", fen),
+            OptionPGNMetadata::Fen(fen) => write!(f, "[FEN \"{}\"]", fen),
             OptionPGNMetadata::Annotator(annotator) => write!(f, "[Annotator \"{}\"]", annotator),
             OptionPGNMetadata::Mode(mode) => write!(f, "[Mode \"{}\"]", mode),
             OptionPGNMetadata::PlyCount(ply_count) => write!(f, "[PlyCount \"{}\"]", ply_count),
@@ -198,8 +198,8 @@ struct PgnLine<T: PartialEq + Clone + Display + Debug> {
     halfmove_clock: u32,
     /// The fullmove number
     fullmove_number: u32,
-    /// The en passant position
-    en_passant: Option<Position>,
+    /// The en passant square
+    en_passant: Option<Square>,
     /// The castling rights
     castling_rights: u8,
     /// The game status
@@ -286,20 +286,10 @@ impl<T: PartialEq + Clone + Display + Debug> Default for PGNTree<T> {
 }
 
 impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
-    /// Creates a new [PGNTree] with the provided metadata and an empty list of lines
+    /// Creates a new [PGNTree] with the provided variant and an empty list of lines
     ///
     /// # Arguments
-    /// * `event`: The event name
-    /// * `site`: The site name
-    /// * `date`: The date of the game
-    /// * `round`: The round number
-    /// * `white`: The white player name
-    /// * `black`: The black player name
-    /// * `result`: The result of the game
     /// * `variant`: The variant of the game
-    /// * `white_elo`: The white player ELO
-    /// * `black_elo`: The black player ELO
-    /// * `time_control`: The time control of the game
     ///
     /// # Returns
     /// A new [PGNTree]
@@ -308,36 +298,18 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     /// ```
     /// use chess_lab::core::{PGNTree, Move};
     ///
-    /// let tree: PGNTree<Move> = PGNTree::new(
-    ///    "Event".to_string(),
-    ///    "Site".to_string(),
-    ///    "Date".to_string(),
-    ///    "Round".to_string(),
-    ///    "White".to_string(),
-    ///    "Black".to_string(),
-    ///    "Result".to_string(),
-    ///    None,
-    /// );
+    /// let tree: PGNTree<Move> = PGNTree::new(None);
     /// ```
     ///
-    pub fn new(
-        event: String,
-        site: String,
-        date: String,
-        round: String,
-        white: String,
-        black: String,
-        result: String,
-        variant: Option<String>,
-    ) -> PGNTree<T> {
+    pub fn new(variant: Option<String>) -> PGNTree<T> {
         PGNTree {
-            event,
-            site,
-            date,
-            round,
-            white,
-            black,
-            result,
+            event: "".to_string(),
+            site: "".to_string(),
+            date: "".to_string(),
+            round: "".to_string(),
+            white: "".to_string(),
+            black: "".to_string(),
+            result: "".to_string(),
             variant,
             option_metadata: Vec::new(),
             lines: Vec::new(),
@@ -405,50 +377,48 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     /// * `mov`: The move to add
     /// * `halfmove_clock`: The halfmove clock
     /// * `fullmove_number`: The fullmove number
-    /// * `en_passant`: The en passant position
+    /// * `en_passant`: The en passant square
     /// * `castling_rights`: The castling rights
     /// * `game_status`: The game status
     /// * `prev_positions`: The previous positions
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, MoveType, PieceType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, MoveType, PieceType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree: PGNTree<Move> = PGNTree::default();
     /// let mov = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov, pgn_tree.get_move().unwrap());
     /// ```
     ///
-    pub fn add_move(
-        &mut self,
-        mov: T,
-        halfmove_clock: u32,
-        fullmove_number: u32,
-        en_passant: Option<Position>,
-        castling_rights: u8,
-        game_status: GameStatus,
-        prev_positions: HashMap<String, u32>,
-    ) {
+    pub fn add_move(&mut self, mov: T, move_info: MoveInfo) {
+        let MoveInfo {
+            halfmove_clock,
+            fullmove_number,
+            en_passant,
+            castling_rights,
+            game_status,
+            prev_positions,
+        } = move_info;
+
         if let Some(current_line) = &self.current_line {
             let new_line = Rc::new(RefCell::new(PgnLine {
                 lines: Vec::new(),
-                parent: Some(Rc::downgrade(&current_line)),
+                parent: Some(Rc::downgrade(current_line)),
                 halfmove_clock,
                 fullmove_number,
                 en_passant,
@@ -510,25 +480,23 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut tree = PGNTree::default();
     ///
     /// tree.add_move(Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
-    /// ).unwrap(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    ///     MoveDetails::default(),
+    /// ).unwrap(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// tree.rm_move();
     /// ```
@@ -565,7 +533,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
             };
             self.lines.remove(index);
 
-            match self.lines.get(0) {
+            match self.lines.first() {
                 Some(main_line) => {
                     self.current_line = Some(Rc::clone(main_line));
                 }
@@ -583,26 +551,24 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut tree = PGNTree::default();
     /// let mov = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(tree.get_move(), Some(mov));
     /// ```
@@ -614,30 +580,28 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     /// Returns the move info
     ///
     /// # Returns
-    /// A tuple containing the halfmove clock, the fullmove number, the en passant position and the castling rights
+    /// A tuple containing the halfmove clock, the fullmove number, the en passant square and the castling rights
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus, MoveInfo};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Square, GameStatus, MoveInfo, MoveDetails};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut tree = PGNTree::default();
     /// let mov = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// tree.add_move(mov.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// tree.add_move(mov.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(tree.get_move_info(), Some(MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new())));
     /// ```
@@ -661,40 +625,34 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e7").unwrap(),
-    ///     Position::from_string("e5").unwrap(),
+    ///     square!("e7"),
+    ///     square!("e5"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.prev_move().unwrap());
@@ -715,41 +673,35 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("d2").unwrap(),
-    ///     Position::from_string("d4").unwrap(),
+    ///     square!("d2"),
+    ///     square!("d4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// pgn_tree.prev_move();
     /// assert_eq!(mov1, pgn_tree.next_move().unwrap());
@@ -782,43 +734,37 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e4").unwrap(),
-    ///     Position::from_string("e2").unwrap(),
+    ///     square!("e4"),
+    ///     square!("e2"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("d2").unwrap(),
-    ///     Position::from_string("d4").unwrap(),
+    ///     square!("d2"),
+    ///     square!("d4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
     ///
     /// assert_eq!(vec![mov1.clone(), mov2.clone()], pgn_tree.all_next_moves());
@@ -845,40 +791,34 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ). unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e7").unwrap(),
-    ///     Position::from_string("e5").unwrap(),
+    ///     square!("e7"),
+    ///     square!("e5"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.prev_move().unwrap());
@@ -905,25 +845,23 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// pgn_tree.prev_move();
     ///
     /// assert!(pgn_tree.has_next_move());
@@ -931,7 +869,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     pub fn has_next_move(&self) -> bool {
         match &self.current_line {
-            Some(current_line) => current_line.borrow().lines.len() > 0,
+            Some(current_line) => !current_line.borrow().lines.is_empty(),
             None => !self.lines.is_empty(),
         }
     }
@@ -943,26 +881,24 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     ///
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     /// assert!(pgn_tree.has_prev_move());
     /// ```
     ///
@@ -977,40 +913,34 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e7").unwrap(),
-    ///     Position::from_string("e5").unwrap(),
+    ///     square!("e7"),
+    ///     square!("e5"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(pgn_tree.pgn(), "[Event \"\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 e5");
     /// ```
@@ -1143,7 +1073,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
         let mut tmp_move_number = move_number;
 
         if secondary {
-            if tmp_move_number % 2 == 0 {
+            if tmp_move_number.is_multiple_of(2) {
                 pgn.push_str(&format!("{}... ", tmp_move_number / 2));
             } else {
                 pgn.push_str(&format!("{}. ", tmp_move_number / 2 + 1));
@@ -1164,7 +1094,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
                 pgn.pop();
                 continue;
             } else {
-                if tmp_move_number % 2 != 0 {
+                if !tmp_move_number.is_multiple_of(2) {
                     pgn.push_str(&format!("{}. ", tmp_move_number / 2 + 1));
                 };
 
@@ -1183,7 +1113,7 @@ impl<T: PartialEq + Clone + Display + Debug> PGNTree<T> {
                 tmp_move_number += 1;
 
                 if line.lines.len() != 1 {
-                    is_half_sequence = tmp_move_number % 2 == 0;
+                    is_half_sequence = tmp_move_number.is_multiple_of(2);
                     for next in line.lines.iter().skip(1) {
                         pgn.push_str(&format!(
                             "{} ",
@@ -1212,40 +1142,34 @@ impl<T: PartialEq + Clone + Display + Debug> Iterator for PGNTree<T> {
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e7").unwrap(),
-    ///     Position::from_string("e5").unwrap(),
+    ///     square!("e7"),
+    ///     square!("e5"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.next_back().unwrap());
@@ -1265,40 +1189,34 @@ impl<T: PartialEq + Clone + Display + Debug> DoubleEndedIterator for PGNTree<T> 
     ///
     /// # Examples
     /// ```
-    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, Position, GameStatus};
+    /// use chess_lab::core::{PGNTree, Piece, Move, PieceType, MoveType, Color, GameStatus, MoveDetails, MoveInfo};
+    /// use chess_lab::parsing::square;
+    ///
     /// use std::collections::HashMap;
     ///
     /// let mut pgn_tree = PGNTree::default();
     /// let mov1 = Move::new(
     ///     Piece::new(Color::Black, PieceType::Pawn),
-    ///     Position::from_string("e2").unwrap(),
-    ///     Position::from_string("e4").unwrap(),
+    ///     square!("e2"),
+    ///     square!("e4"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
     /// let mov2 = Move::new(
     ///     Piece::new(Color::White, PieceType::Pawn),
-    ///     Position::from_string("e7").unwrap(),
-    ///     Position::from_string("e5").unwrap(),
+    ///     square!("e7"),
+    ///     square!("e5"),
     ///     MoveType::Normal {
     ///         capture: false,
     ///         promotion: None,
     ///     },
-    ///     None,
-    ///     None,
-    ///     (false, false),
-    ///     false,
-    ///     false,
+    ///     MoveDetails::default(),
     /// ).unwrap();
-    /// pgn_tree.add_move(mov1.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
-    /// pgn_tree.add_move(mov2.clone(), 0, 0, None, 0, GameStatus::InProgress, HashMap::new());
+    /// pgn_tree.add_move(mov1.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
+    /// pgn_tree.add_move(mov2.clone(), MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()));
     ///
     /// assert_eq!(mov2, pgn_tree.get_move().unwrap());
     /// assert_eq!(mov1, pgn_tree.next_back().unwrap());
@@ -1313,7 +1231,10 @@ impl<T: PartialEq + Clone + Display + Debug> DoubleEndedIterator for PGNTree<T> 
 mod tests {
     use std::collections::HashMap;
 
-    use crate::core::{Color, Move, MoveType, Piece, PieceType, WinReason};
+    use crate::{
+        core::{Color, Move, MoveDetails, MoveType, Piece, PieceType, WinReason},
+        parsing::square,
+    };
 
     use super::*;
 
@@ -1322,28 +1243,19 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov, pgn_tree.get_move().unwrap());
@@ -1354,27 +1266,18 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.rm_move();
 
@@ -1386,51 +1289,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());
@@ -1443,51 +1328,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());
@@ -1500,54 +1367,36 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e4").unwrap(),
-            Position::from_string("e2").unwrap(),
+            square!("e4"),
+            square!("e2"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("d2").unwrap(),
-            Position::from_string("d4").unwrap(),
+            square!("d2"),
+            square!("d4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -1556,16 +1405,14 @@ mod tests {
 
     #[test]
     fn test_pgn_header() {
-        let tree: PGNTree<Move> = PGNTree::new(
-            "Event".to_string(),
-            "Site".to_string(),
-            "Date".to_string(),
-            "Round".to_string(),
-            "White".to_string(),
-            "Black".to_string(),
-            "Result".to_string(),
-            None,
-        );
+        let mut tree: PGNTree<Move> = PGNTree::new(None);
+        tree.add_metadata("Event", "Event").unwrap();
+        tree.add_metadata("Site", "Site").unwrap();
+        tree.add_metadata("Date", "Date").unwrap();
+        tree.add_metadata("Round", "Round").unwrap();
+        tree.add_metadata("White", "White").unwrap();
+        tree.add_metadata("Black", "Black").unwrap();
+        tree.add_metadata("Result", "Result").unwrap();
 
         assert_eq!(tree.pgn_header(), "[Event \"Event\"]\n[Site \"Site\"]\n[Date \"Date\"]\n[Round \"Round\"]\n[White \"White\"]\n[Black \"Black\"]\n[Result \"Result\"]\n");
     }
@@ -1631,52 +1478,34 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("d2").unwrap(),
-            Position::from_string("d4").unwrap(),
+            square!("d2"),
+            square!("d4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.prev_move();
@@ -1691,51 +1520,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(pgn_tree.pgn(), "[Event \"\"]\n[Site \"\"]\n[Date \"\"]\n[Round \"\"]\n[White \"\"]\n[Black \"\"]\n[Result \"\"]\n1. e4 e5");
@@ -1753,73 +1564,45 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(1, pgn_tree.lines.len());
@@ -1831,52 +1614,34 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("d2").unwrap(),
-            Position::from_string("d4").unwrap(),
+            square!("d2"),
+            square!("d4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.rm_move();
@@ -1891,51 +1656,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("d2").unwrap(),
-            Position::from_string("d4").unwrap(),
+            square!("d2"),
+            square!("d4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.rm_move();
@@ -1959,29 +1706,20 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         assert!(!pgn_tree.has_prev_move());
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert!(pgn_tree.has_prev_move());
@@ -1992,52 +1730,34 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -2052,51 +1772,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e4").unwrap(),
-            Position::from_string("e2").unwrap(),
+            square!("e4"),
+            square!("e2"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("d2").unwrap(),
-            Position::from_string("d4").unwrap(),
+            square!("d2"),
+            square!("d4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.prev_move();
 
@@ -2115,28 +1817,19 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
 
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert!(pgn_tree.next_move_variant(1).is_none());
@@ -2164,51 +1857,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         pgn_tree.prev_move();
@@ -2223,51 +1898,33 @@ mod tests {
         let mut pgn_tree = PGNTree::default();
         let mov1 = Move::new(
             Piece::new(Color::Black, PieceType::Pawn),
-            Position::from_string("e2").unwrap(),
-            Position::from_string("e4").unwrap(),
+            square!("e2"),
+            square!("e4"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         let mov2 = Move::new(
             Piece::new(Color::White, PieceType::Pawn),
-            Position::from_string("e7").unwrap(),
-            Position::from_string("e5").unwrap(),
+            square!("e7"),
+            square!("e5"),
             MoveType::Normal {
                 capture: false,
                 promotion: None,
             },
-            None,
-            None,
-            (false, false),
-            false,
-            false,
+            MoveDetails::default(),
         )
         .unwrap();
         pgn_tree.add_move(
             mov1.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
         pgn_tree.add_move(
             mov2.clone(),
-            0,
-            0,
-            None,
-            0,
-            GameStatus::InProgress,
-            HashMap::new(),
+            MoveInfo::new(0, 0, None, 0, GameStatus::InProgress, HashMap::new()),
         );
 
         assert_eq!(mov2, pgn_tree.get_move().unwrap());

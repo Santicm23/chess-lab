@@ -1,17 +1,21 @@
 use std::{collections::HashMap, fmt};
 
-use regex::Regex;
+use chess_lab_parsing::{parse_san, SanCastle, SanPiece};
 
 use crate::{
     core::{
-        piece_movement, CastleType, Color, DrawReason, GameStatus, Move, MoveType, PGNTree, Piece,
-        PieceType, Position, WinReason,
+        piece_movement, CastleType, Color, DrawReason, GameStatus, Move, MoveDetails, MoveInfo,
+        MoveType, PGNTree, Piece, PieceType, Square, WinReason,
     },
     errors::{FenError, MoveError},
-    parsing::fen::parse_fen,
+    parsing::{fen::parse_fen, square},
 };
 
 use super::board::Board;
+
+/// A parsed move: the piece type, the optional file/rank that disambiguates the
+/// origin square, the destination square, and the type of move.
+pub type ParsedMove = (PieceType, (Option<u8>, Option<u8>), Square, MoveType);
 
 /// Represents a game of chess
 /// It contains the board, the turn, the halfmove clock, the fullmove number,
@@ -38,7 +42,7 @@ pub struct Game {
     /// Fullmove number (starts at 1).
     pub fullmove_number: u32,
     /// En passant target square, if any.
-    pub en_passant: Option<Position>,
+    pub en_passant: Option<Square>,
     /// Castling rights bitmask (KQkq).
     pub castling_rights: u8,
     /// Starting FEN used to initialize the game.
@@ -123,7 +127,8 @@ impl Game {
     /// # Example
     /// ```
     /// # use chess_lab::logic::Game;
-    /// let game = Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// assert_eq!(game.to_string(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
@@ -178,7 +183,7 @@ impl Game {
             return Ok(self.status);
         }
 
-        let (piece_type, start_pos_info, end_pos, move_type) = self.parse_move(move_str)?;
+        let (piece_type, start_sqr_info, end_sqr, move_type) = self.parse_move(move_str)?;
         let color = if self.is_white_turn {
             Color::White
         } else {
@@ -186,34 +191,34 @@ impl Game {
         };
 
         let ambiguity =
-            self.move_ambiguity(piece_type, color, start_pos_info, &end_pos, &move_type);
+            self.move_ambiguity(piece_type, color, start_sqr_info, &end_sqr, &move_type);
 
-        let positions = self.find_pieces(piece_type, color, start_pos_info, &end_pos, &move_type);
+        let sqrs = self.find_pieces(piece_type, color, start_sqr_info, &end_sqr, &move_type);
 
-        let start_pos = match positions.len() {
+        let start_sqr = match sqrs.len() {
             0 => return Err(MoveError::Illegal(move_str.to_string())),
-            1 => positions[0],
+            1 => sqrs[0],
             _ => {
                 return Err(MoveError::Ambiguous(move_str.to_string()));
             }
         };
 
-        let mut rook_start: Option<Position> = None;
+        let mut rook_start: Option<Square> = None;
         let mut captured_piece: Option<PieceType> =
-            self.board.get_piece(&end_pos).map(|p| p.piece_type);
+            self.board.get_piece(&end_sqr).map(|p| p.piece_type);
 
-        match self.board.move_piece(&start_pos, &end_pos) {
+        match self.board.move_piece(&start_sqr, &end_sqr) {
             Ok(_) => {
                 match &move_type {
                     MoveType::Castle { side } => {
                         let rook_end = match side {
-                            CastleType::KingSide => Position {
-                                col: 5,
-                                row: start_pos.row,
+                            CastleType::KingSide => Square {
+                                file: 5,
+                                rank: start_sqr.rank,
                             },
-                            CastleType::QueenSide => Position {
-                                col: 3,
-                                row: start_pos.row,
+                            CastleType::QueenSide => Square {
+                                file: 3,
+                                rank: start_sqr.rank,
                             },
                         };
 
@@ -222,14 +227,14 @@ impl Game {
                         for rook in rooks {
                             match side {
                                 CastleType::KingSide => {
-                                    if rook.col > start_pos.col && rook.row == start_pos.row {
+                                    if rook.file > start_sqr.file && rook.rank == start_sqr.rank {
                                         rook_start = Some(rook);
                                         self.board.move_piece(&rook, &rook_end).unwrap();
                                         break;
                                     }
                                 }
                                 CastleType::QueenSide => {
-                                    if rook.col < start_pos.col && rook.row == start_pos.row {
+                                    if rook.file < start_sqr.file && rook.rank == start_sqr.rank {
                                         rook_start = Some(rook);
                                         self.board.move_piece(&rook, &rook_end).unwrap();
                                         break;
@@ -239,20 +244,20 @@ impl Game {
                         }
                     }
                     MoveType::EnPassant => {
-                        let captured_pos = Position {
-                            col: end_pos.col,
-                            row: start_pos.row,
+                        let captured_sqr = Square {
+                            file: end_sqr.file,
+                            rank: start_sqr.rank,
                         };
                         captured_piece =
-                            Some(self.board.delete_piece(&captured_pos).unwrap().piece_type);
+                            Some(self.board.delete_piece(&captured_sqr).unwrap().piece_type);
                     }
                     MoveType::Normal {
                         capture: _,
                         promotion: Some(piece_type),
                     } => {
-                        self.board.delete_piece(&end_pos).unwrap();
+                        self.board.delete_piece(&end_sqr).unwrap();
                         self.board
-                            .set_piece(Piece::new(color, piece_type.to_owned()), &end_pos)
+                            .set_piece(Piece::new(color, piece_type.to_owned()), &end_sqr)
                             .unwrap();
                     }
                     _ => {}
@@ -261,14 +266,16 @@ impl Game {
                 self.update_rules(
                     Move::new(
                         Piece::new(color, piece_type),
-                        start_pos,
-                        end_pos,
+                        start_sqr,
+                        end_sqr,
                         move_type,
-                        captured_piece,
-                        rook_start,
-                        ambiguity,
-                        false,
-                        false,
+                        MoveDetails {
+                            captured_piece,
+                            rook_from: rook_start,
+                            ambiguity,
+                            check: false,
+                            checkmate: false,
+                        },
                     )
                     .map_err(|e| MoveError::Invalid(e.error))?,
                 );
@@ -319,7 +326,7 @@ impl Game {
             &self
                 .en_passant
                 .as_ref()
-                .map_or(String::from("-"), |pos| pos.to_string()),
+                .map_or(String::from("-"), |sqr| sqr.to_string()),
         );
         fen.push(' ');
         fen.push_str(&self.halfmove_clock.to_string());
@@ -344,11 +351,7 @@ impl Game {
     pub fn undo(&mut self) {
         let mov = self.history.get_move();
 
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
+        let mov = if let Some(val) = mov { val } else { return };
         let info = self.history.get_move_info().unwrap();
 
         self.board.move_piece(&mov.to, &mov.from).unwrap();
@@ -364,7 +367,7 @@ impl Game {
                         &mov.to,
                     )
                     .unwrap();
-                if let Some(_) = promotion {
+                if promotion.is_some() {
                     self.board.delete_piece(&mov.from).unwrap();
                     self.board
                         .set_piece(Piece::new(mov.piece.color, PieceType::Pawn), &mov.from)
@@ -372,27 +375,27 @@ impl Game {
                 }
             }
             MoveType::EnPassant => {
-                let captured_pos = Position {
-                    col: mov.to.col,
-                    row: mov.from.row,
+                let captured_sqr = Square {
+                    file: mov.to.file,
+                    rank: mov.from.rank,
                 };
                 self.board
                     .set_piece(
                         Piece::new(mov.piece.color.opposite(), mov.captured_piece.unwrap()),
-                        &captured_pos,
+                        &captured_sqr,
                     )
                     .unwrap();
             }
             MoveType::Castle { side } => {
                 let rook_from = mov.rook_from.unwrap();
                 let rook_to = match side {
-                    CastleType::KingSide => Position {
-                        col: 5,
-                        row: mov.to.row,
+                    CastleType::KingSide => Square {
+                        file: 5,
+                        rank: mov.to.rank,
                     },
-                    CastleType::QueenSide => Position {
-                        col: 3,
-                        row: mov.to.row,
+                    CastleType::QueenSide => Square {
+                        file: 3,
+                        rank: mov.to.rank,
                     },
                 };
                 self.board.move_piece(&rook_to, &rook_from).unwrap();
@@ -428,12 +431,8 @@ impl Game {
     ///
     pub fn redo(&mut self) {
         let mov = self.history.next_move();
+        let mov = if let Some(val) = mov { val } else { return };
 
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
         self.history.prev_move();
 
         self.move_piece(mov.to_string().as_str()).unwrap();
@@ -462,12 +461,7 @@ impl Game {
     ///
     pub fn redo_nth(&mut self, n: u32) {
         let mov = self.history.next_move_variant(n);
-
-        if let None = mov {
-            return;
-        }
-
-        let mov = mov.unwrap();
+        let mov = if let Some(val) = mov { val } else { return };
 
         self.move_piece(mov.to_string().as_str()).unwrap();
     }
@@ -492,26 +486,27 @@ impl Game {
         self.history.get_move()
     }
 
-    /// Returns the piece at a given position
+    /// Returns the piece at a given square
     ///
     /// # Arguments
-    /// * `pos`: The position to get the piece from
+    /// * `sqr`: The square to get the piece from
     ///
     /// # Returns
-    /// An `Option<Piece>` containing the piece at the given position, or `None` if the position is empty
+    /// An `Option<Piece>` containing the piece at the given square, or `None` if the square is empty
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::{PieceType, Position};
+    /// use chess_lab::core::PieceType;
+    /// use chess_lab::parsing::square;
     /// use chess_lab::logic::Game;
     ///
     /// let game = Game::default();
-    /// let piece = game.get_piece_at(Position::from_string("e2").unwrap()).unwrap();
+    /// let piece = game.get_piece_at(square!("e2")).unwrap();
     /// assert_eq!(piece.piece_type, PieceType::Pawn);
     /// ```
     ///
-    pub fn get_piece_at(&self, pos: Position) -> Option<Piece> {
-        self.board.get_piece(&pos)
+    pub fn get_piece_at(&self, sqr: Square) -> Option<Piece> {
+        self.board.get_piece(&sqr)
     }
 
     /// Undoes all moves until the starting position
@@ -575,156 +570,111 @@ impl Game {
         self.history.pgn()
     }
 
-    /// Parse a move string and return the start and end positions
+    /// Parse a move string and return the start and end sqrs
     ///
     /// # Arguments
     /// * `move_str`: A string slice that holds the move to be parsed
     ///
     /// # Returns
-    /// * `Ok((PieceType, (Option<u8>, Option<u8>), Position, MoveType))`: A tuple containing the piece type, the start position, the end position and the move type
+    /// * `Ok(ParsedMove)`: A [ParsedMove] containing the piece type, the start square, the end square and the move type
     /// * `Err(MoveError)`: An error if the move is invalid
     ///
-    pub fn parse_move(
-        &self,
-        move_str: &str,
-    ) -> Result<(PieceType, (Option<u8>, Option<u8>), Position, MoveType), MoveError> {
-        let mut move_str = move_str.to_string();
-        let re =
-            Regex::new(r"^([PNBRQK]?[a-h]?[1-8]?x?[a-h][1-8](=[NBRQ])?|O(-O){1,2})[+#]?").unwrap();
-        if !re.is_match(move_str.as_str()) || move_str.starts_with('x') {
-            return Err(MoveError::Invalid(move_str));
-        }
+    /// # Example
+    /// ```
+    /// use chess_lab::logic::Game;
+    ///
+    /// let game = Game::default();
+    ///
+    /// let parsed_move = game.parse_move("e4").unwrap();
+    /// assert_eq!(parsed_move.0, chess_lab::core::PieceType::Pawn);
+    /// assert_eq!(parsed_move.1, (None, None));
+    /// assert_eq!(parsed_move.2.to_string(), "e4");
+    /// assert_eq!(parsed_move.3, chess_lab::core::MoveType::Normal { capture: false, promotion: None });
+    /// ```
+    ///
+    pub fn parse_move(&self, move_str: &str) -> Result<ParsedMove, MoveError> {
+        let syntax = parse_san(move_str).map_err(|_| MoveError::Invalid(move_str.to_string()))?;
 
-        if move_str.chars().last().unwrap() == '+' || move_str.chars().last().unwrap() == '#' {
-            move_str.remove(move_str.len() - 1);
-        }
+        let to_piece_type = |piece: SanPiece| match piece {
+            SanPiece::Pawn => PieceType::Pawn,
+            SanPiece::Knight => PieceType::Knight,
+            SanPiece::Bishop => PieceType::Bishop,
+            SanPiece::Rook => PieceType::Rook,
+            SanPiece::Queen => PieceType::Queen,
+            SanPiece::King => PieceType::King,
+        };
 
-        if move_str.starts_with('O') {
-            let castle_side;
-            let end_pos;
-            if move_str == "O-O" {
-                if (self.castling_rights & 0b1000 == 0 || !self.is_white_turn)
-                    && (self.castling_rights & 0b0010 == 0 || self.is_white_turn)
-                {
-                    return Err(MoveError::Invalid(move_str));
+        if let Some(side) = syntax.castle {
+            let (castle_side, end_sqr) = match side {
+                SanCastle::KingSide => {
+                    if (self.castling_rights & 0b1000 == 0 || !self.is_white_turn)
+                        && (self.castling_rights & 0b0010 == 0 || self.is_white_turn)
+                    {
+                        return Err(MoveError::Invalid(move_str.to_string()));
+                    }
+                    (
+                        CastleType::KingSide,
+                        if self.is_white_turn {
+                            square!("g1")
+                        } else {
+                            square!("g8")
+                        },
+                    )
                 }
-                castle_side = CastleType::KingSide;
-                end_pos = if self.is_white_turn {
-                    Position::from_string("g1").unwrap()
-                } else {
-                    Position::from_string("g8").unwrap()
-                };
-            } else if move_str == "O-O-O" {
-                if (self.castling_rights & 0b0100 == 0 || !self.is_white_turn)
-                    && (self.castling_rights & 0b0001 == 0 || self.is_white_turn)
-                {
-                    return Err(MoveError::Invalid(move_str));
+                SanCastle::QueenSide => {
+                    if (self.castling_rights & 0b0100 == 0 || !self.is_white_turn)
+                        && (self.castling_rights & 0b0001 == 0 || self.is_white_turn)
+                    {
+                        return Err(MoveError::Invalid(move_str.to_string()));
+                    }
+                    (
+                        CastleType::QueenSide,
+                        if self.is_white_turn {
+                            square!("c1")
+                        } else {
+                            square!("c8")
+                        },
+                    )
                 }
-                castle_side = CastleType::QueenSide;
-
-                end_pos = if self.is_white_turn {
-                    Position::from_string("c1").unwrap()
-                } else {
-                    Position::from_string("c8").unwrap()
-                };
-            } else {
-                unreachable!()
-            }
+            };
             return Ok((
                 PieceType::King,
                 (None, None),
-                end_pos,
+                end_sqr,
                 MoveType::Castle { side: castle_side },
             ));
-        } else {
-            let start_col;
-            let start_row;
-            let end_pos;
-            let promotion;
-            let end_pos_index;
-            let piece = match move_str.chars().next().unwrap() {
-                'N' => PieceType::Knight,
-                'B' => PieceType::Bishop,
-                'R' => PieceType::Rook,
-                'Q' => PieceType::Queen,
-                'K' => PieceType::King,
-                'P' => PieceType::Pawn,
-                _ => {
-                    move_str = format!("P{}", move_str);
-                    PieceType::Pawn
-                }
-            };
-
-            if move_str.contains('=') {
-                if "NBRQK".contains(move_str.chars().next().unwrap()) {
-                    return Err(MoveError::Invalid(move_str));
-                }
-
-                promotion = Some(PieceType::from_char(move_str.chars().last().unwrap()).unwrap());
-                end_pos = Position::from_string(&move_str[move_str.len() - 4..move_str.len() - 2])
-                    .unwrap();
-                end_pos_index = move_str.len() - 4;
-
-                if end_pos.row != 0 && end_pos.row != 7 {
-                    return Err(MoveError::Invalid(move_str));
-                }
-            } else {
-                end_pos = Position::from_string(&move_str[move_str.len() - 2..]).unwrap();
-                end_pos_index = move_str.len() - 2;
-                promotion = None;
-            }
-
-            let capture = move_str.contains("x")
-                || self.board.is_ocupied(&end_pos)
-                || self.en_passant.map_or_else(|| false, |pos| pos == end_pos);
-
-            if end_pos_index > 1 {
-                if "abcdefgh".contains(move_str.chars().nth(1).unwrap()) {
-                    start_col = Some(move_str.chars().nth(1).unwrap() as u8 - 'a' as u8);
-                    if "12345678".contains(move_str.chars().nth(2).unwrap()) {
-                        start_row = Some(move_str.chars().nth(2).unwrap() as u8 - '1' as u8);
-                    } else {
-                        start_row = None;
-                    }
-                } else if "12345678".contains(move_str.chars().nth(1).unwrap()) {
-                    start_col = None;
-                    start_row = Some(move_str.chars().nth(1).unwrap() as u8 - '1' as u8);
-                } else {
-                    start_col = None;
-                    start_row = None;
-                }
-            } else {
-                start_col = None;
-                start_row = None;
-            }
-
-            if capture
-                && piece == PieceType::Pawn
-                && self.en_passant.map_or_else(|| false, |pos| pos == end_pos)
-            {
-                return Ok((
-                    PieceType::Pawn,
-                    (start_col, start_row),
-                    end_pos,
-                    MoveType::EnPassant,
-                ));
-            }
-
-            return Ok((
-                piece,
-                (start_col, start_row),
-                end_pos,
-                MoveType::Normal { capture, promotion },
-            ));
         }
+
+        let piece = to_piece_type(syntax.piece);
+        let (file, rank) = syntax.to.unwrap();
+        let end_sqr = Square::new(file, rank).unwrap();
+        let promotion = syntax.promotion.map(to_piece_type);
+
+        if promotion.is_some() && end_sqr.rank != 0 && end_sqr.rank != 7 {
+            return Err(MoveError::Invalid(move_str.to_string()));
+        }
+
+        let capture =
+            syntax.capture || self.board.is_ocupied(&end_sqr) || self.en_passant == Some(end_sqr);
+
+        if capture && piece == PieceType::Pawn && self.en_passant == Some(end_sqr) {
+            return Ok((PieceType::Pawn, syntax.from, end_sqr, MoveType::EnPassant));
+        }
+
+        Ok((
+            piece,
+            syntax.from,
+            end_sqr,
+            MoveType::Normal { capture, promotion },
+        ))
     }
 
     /// Check if a move is legal
     ///
     /// # Arguments
     /// * `piece`: The piece being moved
-    /// * `start_pos`: The starting position of the piece
-    /// * `end_pos`: The ending position of the piece
+    /// * `start_square`: The starting square
+    /// * `end_square`: The ending square
     /// * `move_type`: The type of move being made
     ///
     /// # Returns
@@ -733,12 +683,12 @@ impl Game {
     pub fn is_legal(
         &self,
         piece: &Piece,
-        start_pos: &Position,
-        end_pos: &Position,
+        start_sqr: &Square,
+        end_sqr: &Square,
         move_type: &MoveType,
     ) -> bool {
         if piece.piece_type != PieceType::Knight && piece.piece_type != PieceType::King {
-            match self.board.piece_between(start_pos, end_pos) {
+            match self.board.piece_between(start_sqr, end_sqr) {
                 Ok(true) | Err(_) => return false,
                 Ok(false) => (),
             }
@@ -748,9 +698,9 @@ impl Game {
         }
 
         if let MoveType::Castle { side } = move_type {
-            return self.is_castle_legal(piece, start_pos, end_pos, side);
+            return self.is_castle_legal(piece, start_sqr, end_sqr, side);
         }
-        if !piece_movement(piece, start_pos, end_pos) {
+        if !piece_movement(piece, start_sqr, end_sqr) {
             return false;
         }
         if let MoveType::Normal {
@@ -758,9 +708,9 @@ impl Game {
             promotion: _,
         } = move_type
         {
-            if !self.board.is_ocupied(end_pos)
-                || self.board.get_piece(end_pos).unwrap().color == piece.color
-                || (piece.piece_type == PieceType::Pawn && start_pos.col == end_pos.col)
+            if !self.board.is_ocupied(end_sqr)
+                || self.board.get_piece(end_sqr).unwrap().color == piece.color
+                || (piece.piece_type == PieceType::Pawn && start_sqr.file == end_sqr.file)
             {
                 return false;
             }
@@ -770,7 +720,7 @@ impl Game {
             promotion: _,
         } = move_type
         {
-            if self.board.is_ocupied(end_pos) {
+            if self.board.is_ocupied(end_sqr) {
                 return false;
             }
         }
@@ -781,7 +731,7 @@ impl Game {
                     capture: false,
                     promotion: _
                 }
-            ) && (self.board.get_piece(end_pos).is_some() || start_pos.col != end_pos.col)
+            ) && (self.board.get_piece(end_sqr).is_some() || start_sqr.file != end_sqr.file)
             {
                 return false;
             }
@@ -791,8 +741,8 @@ impl Game {
                 promotion: Some(_),
             } = move_type
             {
-                if (piece.color == Color::White && end_pos.row != 7)
-                    || (piece.color == Color::Black && end_pos.row != 0)
+                if (piece.color == Color::White && end_sqr.rank != 7)
+                    || (piece.color == Color::Black && end_sqr.rank != 0)
                 {
                     return false;
                 }
@@ -802,17 +752,17 @@ impl Game {
                 promotion: None,
             } = move_type
             {
-                if (piece.color == Color::White && end_pos.row == 7)
-                    || (piece.color == Color::Black && end_pos.row == 0)
+                if (piece.color == Color::White && end_sqr.rank == 7)
+                    || (piece.color == Color::Black && end_sqr.rank == 0)
                 {
                     return false;
                 }
             }
 
             if let MoveType::EnPassant = move_type {
-                if self.en_passant.map_or_else(|| false, |pos| pos != *end_pos)
-                    || ((piece.color == Color::White && end_pos.row != 5)
-                        || (piece.color == Color::Black && end_pos.row != 2))
+                if self.en_passant.map_or_else(|| false, |sqr| sqr != *end_sqr)
+                    || ((piece.color == Color::White && end_sqr.rank != 5)
+                        || (piece.color == Color::Black && end_sqr.rank != 2))
                 {
                     return false;
                 }
@@ -824,39 +774,39 @@ impl Game {
         }
 
         let mut board = self.board.clone();
-        board.move_piece(start_pos, end_pos).unwrap();
+        board.move_piece(start_sqr, end_sqr).unwrap();
 
         let king = board.find(PieceType::King, piece.color)[0];
 
-        return !board.is_attacked(king, piece.color.opposite());
+        !board.is_attacked(king, piece.color.opposite())
     }
 
-    /// Returns all the legal moves for a piece at a given position
+    /// Returns all the legal moves for a piece at a given square
     ///
     /// # Arguments
-    /// * `pos`: The position of the piece to get the legal moves for
+    /// * `sqr`: The square of the piece to get the legal moves for
     ///
     /// # Returns
-    /// A vector containing all the legal moves for the piece at the given position
+    /// A vector containing all the legal moves for the piece at the given square
     ///
     /// # Example
     /// ```
-    /// use chess_lab::core::Position;
+    /// use chess_lab::parsing::square;
     /// use chess_lab::logic::Game;
     ///
     /// let game = Game::default();
-    /// let legal_moves = game.get_legal_moves(Position::from_string("e2").unwrap());
+    /// let legal_moves = game.get_legal_moves(square!("e2"));
     /// assert_eq!(legal_moves.len(), 2);
     /// assert_eq!(legal_moves[0].to_string(), "e3");
     /// assert_eq!(legal_moves[1].to_string(), "e4");
     /// ```
     ///
-    pub fn get_legal_moves(&self, pos: Position) -> Vec<Move> {
-        if self.board.get_piece(&pos).is_none() {
+    pub fn get_legal_moves(&self, sqr: Square) -> Vec<Move> {
+        if self.board.get_piece(&sqr).is_none() {
             return vec![];
         }
 
-        let piece = self.board.get_piece(&pos).unwrap();
+        let piece = self.board.get_piece(&sqr).unwrap();
         if piece.color
             != if self.is_white_turn {
                 Color::White
@@ -869,13 +819,13 @@ impl Game {
 
         let mut moves = Vec::new();
 
-        for col in 0..8 {
-            for row in 0..8 {
-                let end_pos = Position { col, row };
+        for file in 0..8 {
+            for rank in 0..8 {
+                let end_sqr = Square { file, rank };
                 let move_type = MoveType::Normal {
                     capture: self
                         .board
-                        .get_piece(&end_pos)
+                        .get_piece(&end_sqr)
                         .map_or_else(|| false, |p| p.color != piece.color),
                     promotion: None,
                 };
@@ -883,102 +833,127 @@ impl Game {
                 let promotion_move_type = MoveType::Normal {
                     capture: self
                         .board
-                        .get_piece(&end_pos)
+                        .get_piece(&end_sqr)
                         .map_or_else(|| false, |p| p.color != piece.color),
                     promotion: Some(PieceType::Queen),
                 };
 
-                if self.is_legal(&piece, &pos, &end_pos, &move_type) {
+                if self.is_legal(&piece, &sqr, &end_sqr, &move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
-                            pos,
-                            end_pos,
+                            piece,
+                            sqr,
+                            end_sqr,
                             move_type,
-                            self.board.get_piece(&end_pos).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
-                } else if self.is_legal(&piece, &pos, &end_pos, &en_passant_move_type) {
+                } else if self.is_legal(&piece, &sqr, &end_sqr, &en_passant_move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
-                            pos,
-                            end_pos,
+                            piece,
+                            sqr,
+                            end_sqr,
                             en_passant_move_type,
-                            self.board.get_piece(&end_pos).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
-                } else if self.is_legal(&piece, &pos, &end_pos, &promotion_move_type) {
+                } else if self.is_legal(&piece, &sqr, &end_sqr, &promotion_move_type) {
                     moves.push(
                         Move::new(
-                            piece.clone(),
-                            pos,
-                            end_pos,
+                            piece,
+                            sqr,
+                            end_sqr,
                             promotion_move_type,
-                            self.board.get_piece(&end_pos).map(|p| p.piece_type),
-                            None,
-                            (false, false),
-                            false,
-                            false,
+                            MoveDetails {
+                                captured_piece: self
+                                    .board
+                                    .get_piece(&end_sqr)
+                                    .map(|p| p.piece_type),
+                                rook_from: None,
+                                ambiguity: (false, false),
+                                check: false,
+                                checkmate: false,
+                            },
                         )
                         .unwrap(),
                     );
                 } else if piece.piece_type == PieceType::King {
                     if self.is_legal(
                         &piece,
-                        &pos,
-                        &end_pos,
+                        &sqr,
+                        &end_sqr,
                         &MoveType::Castle {
                             side: CastleType::KingSide,
                         },
                     ) {
                         moves.push(
                             Move::new(
-                                piece.clone(),
-                                pos,
-                                end_pos,
+                                piece,
+                                sqr,
+                                end_sqr,
                                 MoveType::Castle {
                                     side: CastleType::KingSide,
                                 },
-                                self.board.get_piece(&end_pos).map(|p| p.piece_type),
-                                self.get_castle_rook_pos(CastleType::KingSide),
-                                (false, false),
-                                false,
-                                false,
+                                MoveDetails {
+                                    captured_piece: self
+                                        .board
+                                        .get_piece(&end_sqr)
+                                        .map(|p| p.piece_type),
+                                    rook_from: self.get_castle_rook_sqr(CastleType::KingSide),
+                                    ambiguity: (false, false),
+                                    check: false,
+                                    checkmate: false,
+                                },
                             )
                             .unwrap(),
                         );
                     } else if self.is_legal(
                         &piece,
-                        &pos,
-                        &end_pos,
+                        &sqr,
+                        &end_sqr,
                         &MoveType::Castle {
                             side: CastleType::QueenSide,
                         },
                     ) {
                         moves.push(
                             Move::new(
-                                piece.clone(),
-                                pos,
-                                end_pos,
+                                piece,
+                                sqr,
+                                end_sqr,
                                 MoveType::Castle {
                                     side: CastleType::QueenSide,
                                 },
-                                self.board.get_piece(&end_pos).map(|p| p.piece_type),
-                                self.get_castle_rook_pos(CastleType::QueenSide),
-                                (false, false),
-                                false,
-                                false,
+                                MoveDetails {
+                                    captured_piece: self
+                                        .board
+                                        .get_piece(&end_sqr)
+                                        .map(|p| p.piece_type),
+                                    rook_from: self.get_castle_rook_sqr(CastleType::QueenSide),
+                                    ambiguity: (false, false),
+                                    check: false,
+                                    checkmate: false,
+                                },
                             )
                             .unwrap(),
                         );
@@ -990,13 +965,13 @@ impl Game {
         moves
     }
 
-    /// Returns the position of the rook involved in a castle move
+    /// Returns the square of the rook involved in a castle move
     ///
     /// # Arguments
     /// * `side`: The side of the castle move
     ///
     /// # Returns
-    /// An `Option<Position>` containing the position of the rook involved in the castle move
+    /// An `Option<Square>` containing the square of the rook involved in the castle move
     ///
     /// # Example
     /// ```
@@ -1004,11 +979,11 @@ impl Game {
     /// use chess_lab::core::CastleType;
     ///
     /// let game = Game::default();
-    /// let rook_pos = game.get_castle_rook_pos(CastleType::KingSide).unwrap();
-    /// assert_eq!(rook_pos.to_string(), "h1");
+    /// let rook_sqr = game.get_castle_rook_sqr(CastleType::KingSide).unwrap();
+    /// assert_eq!(rook_sqr.to_string(), "h1");
     /// ```
     ///
-    pub fn get_castle_rook_pos(&self, side: CastleType) -> Option<Position> {
+    pub fn get_castle_rook_sqr(&self, side: CastleType) -> Option<Square> {
         match side {
             CastleType::KingSide => {
                 if self.is_white_turn && self.castling_rights & 0b1000 == 0 {
@@ -1038,28 +1013,28 @@ impl Game {
             CastleType::KingSide => 1,
             CastleType::QueenSide => -1,
         };
-        let king_pos = self.board.find(PieceType::King, color)[0];
+        let king_sqr = self.board.find(PieceType::King, color)[0];
 
-        let mut col = king_pos.col as i8 + step;
-        while col < 8 && col >= 0 {
-            if let Some(piece) = self.board.get_piece(&Position {
-                col: col as u8,
-                row: king_pos.row,
+        let mut file = king_sqr.file as i8 + step;
+        while (0..8).contains(&file) {
+            if let Some(piece) = self.board.get_piece(&Square {
+                file: file as u8,
+                rank: king_sqr.rank,
             }) {
                 if piece.piece_type == PieceType::Rook && piece.color == color {
-                    return Some(Position {
-                        col: col as u8,
-                        row: king_pos.row,
+                    return Some(Square {
+                        file: file as u8,
+                        rank: king_sqr.rank,
                     });
                 }
             }
             if step > 0 {
-                col += step;
+                file += step;
             } else {
-                col -= -step;
+                file -= -step;
             }
         }
-        // This should never happen since the castle move should be illegal if there is no rook in the correct position
+        // This should never happen since the castle move should be illegal if there is no rook in the correct square
         unreachable!()
     }
 
@@ -1091,13 +1066,8 @@ impl Game {
             Color::Black
         };
 
-        if self
-            .board
+        self.board
             .is_attacked(self.board.find(PieceType::King, color)[0], color.opposite())
-        {
-            return true;
-        }
-        false
     }
 
     /// Returns whether the king is in checkmate
@@ -1148,7 +1118,8 @@ impl Game {
     /// ```
     /// use chess_lab::logic::Game;
     ///
-    /// let game = Game::from_fen("8/8/8/8/8/4KQ2/8/4k3 b - - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("8/8/8/8/8/4KQ2/8/4k3 b - - 0 1");
     ///
     /// assert!(game.stalemate());
     /// ```
@@ -1173,7 +1144,8 @@ impl Game {
     /// ```
     /// use chess_lab::logic::Game;
     ///
-    /// let game = Game::from_fen("8/8/8/8/8/4K3/8/4kB2 w - - 0 1").unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let game: Game = fen!("8/8/8/8/8/4K3/8/4kB2 w - - 0 1");
     /// assert!(game.insufficient_material());
     /// ```
     ///
@@ -1186,8 +1158,8 @@ impl Game {
         }
 
         let pieces = [white_pieces, black_pieces].concat();
-        for pos in pieces {
-            let piece = self.board.get_piece(&pos).unwrap();
+        for sqr in pieces {
+            let piece = self.board.get_piece(&sqr).unwrap();
             match piece.piece_type {
                 PieceType::Pawn | PieceType::Rook | PieceType::Queen => return false,
                 _ => {}
@@ -1198,19 +1170,19 @@ impl Game {
     }
 
     ///
-    /// # Arguments
-    /// * `color`: The color of the player that resigned
+    ///# Arguments
+    ///* `color`: The color of the player that resigned
     ///
-    /// # Example
-    /// ```
-    /// use chess_lab::logic::{Game};
-    /// use chess_lab::core::{Color, GameStatus, WinReason};
+    ///# Example
+    ///```
+    ///use chess_lab::logic::{Game};
+    ///use chess_lab::core::{Color, GameStatus, WinReason};
     ///
-    /// let mut game = Game::default();
-    /// game.resign(Color::White);
+    ///let mut game = Game::default();
+    ///game.resign(Color::White);
     ///
-    /// assert_eq!(game.status, GameStatus::BlackWins(WinReason::Resignation));
-    /// ```
+    ///assert_eq!(game.status, GameStatus::BlackWins(WinReason::Resignation));
+    ///```
     ///
     pub fn resign(&mut self, color: Color) {
         if self.status != GameStatus::InProgress {
@@ -1272,7 +1244,7 @@ impl Game {
     /// Parses a move string
     ///
     /// # Arguments
-    /// * `mov`: A move that holds the piece type, start and end position, the move type, the captured piece and the rook start position
+    /// * `mov`: A move that holds the piece type, start and end square, the move type, the captured piece and the rook start square
     ///
     fn update_rules(&mut self, mut mov: Move) {
         self.is_white_turn = !self.is_white_turn;
@@ -1282,12 +1254,14 @@ impl Game {
 
         self.history.add_move(
             mov.clone(),
-            self.halfmove_clock,
-            self.fullmove_number,
-            self.en_passant,
-            self.castling_rights,
-            self.status,
-            self.prev_positions.clone(),
+            MoveInfo::new(
+                self.halfmove_clock,
+                self.fullmove_number,
+                self.en_passant,
+                self.castling_rights,
+                self.status,
+                self.prev_positions.clone(),
+            ),
         );
 
         if matches!(mov.move_type, MoveType::Castle { .. })
@@ -1302,16 +1276,16 @@ impl Game {
             let king = self.board.find(PieceType::King, mov.piece.color)[0];
             match mov.piece.color {
                 Color::White => {
-                    if mov.from.col < king.col {
+                    if mov.from.file < king.file {
                         self.castling_rights &= 0b1011;
-                    } else if mov.from.col > king.col {
+                    } else if mov.from.file > king.file {
                         self.castling_rights &= 0b0111;
                     }
                 }
                 Color::Black => {
-                    if mov.from.col < king.col {
+                    if mov.from.file < king.file {
                         self.castling_rights &= 0b1110;
-                    } else if mov.from.col > king.col {
+                    } else if mov.from.file > king.file {
                         self.castling_rights &= 0b1101;
                     }
                 }
@@ -1321,16 +1295,16 @@ impl Game {
             let king = self.board.find(PieceType::King, mov.piece.color)[0];
             match mov.piece.color.opposite() {
                 Color::White => {
-                    if mov.to.col < king.col {
+                    if mov.to.file < king.file {
                         self.castling_rights &= 0b1011;
-                    } else if mov.to.col > king.col {
+                    } else if mov.to.file > king.file {
                         self.castling_rights &= 0b0111;
                     }
                 }
                 Color::Black => {
-                    if mov.to.col < king.col {
+                    if mov.to.file < king.file {
                         self.castling_rights &= 0b1110;
-                    } else if mov.to.col > king.col {
+                    } else if mov.to.file > king.file {
                         self.castling_rights &= 0b1101;
                     }
                 }
@@ -1344,19 +1318,19 @@ impl Game {
             self.halfmove_clock += 1;
         }
         if mov.piece.piece_type == PieceType::Pawn && (&mov.from - &mov.to).1.abs() == 2 {
-            let positions = self.board.find(PieceType::Pawn, mov.piece.color.opposite());
-            let en_passant_pos = Position {
-                col: mov.from.col,
-                row: (mov.from.row + mov.to.row) / 2,
+            let sqrs = self.board.find(PieceType::Pawn, mov.piece.color.opposite());
+            let en_passant_sqr = Square {
+                file: mov.from.file,
+                rank: (mov.from.rank + mov.to.rank) / 2,
             };
 
-            let can_en_passant = positions.iter().any(|pos| {
-                let piece = self.board.get_piece(&pos).unwrap();
-                piece_movement(&piece, &pos, &en_passant_pos)
+            let can_en_passant = sqrs.iter().any(|sqr| {
+                let piece = self.board.get_piece(sqr).unwrap();
+                piece_movement(&piece, sqr, &en_passant_sqr)
             });
 
             if can_en_passant {
-                self.en_passant = Some(en_passant_pos);
+                self.en_passant = Some(en_passant_sqr);
             } else {
                 self.en_passant = None;
             }
@@ -1393,27 +1367,27 @@ impl Game {
         self.history.game_over(self.status);
     }
 
-    /// Finds the position of the pieces that matches the given criteria to move
+    /// Finds the squares of the pieces that matches the given criteria to move
     ///
     /// # Arguments
     /// * `piece`: The type of piece to find
     /// * `color`: The color of the piece to find
-    /// * `start_pos`: The criteria for the starting position of the piece to find
-    /// * `end_pos`: The ending position of the piece to find
+    /// * `start_sqr`: The criteria for the starting square of the piece to find
+    /// * `end_sqr`: The ending square of the piece to find
     /// * `move_type`: The type of move to find
     ///
     /// # Returns
-    /// The position of the pieces on the board
+    /// The square of the pieces on the board
     ///
     fn find_pieces(
         &self,
         piece: PieceType,
         color: Color,
-        start_pos: (Option<u8>, Option<u8>),
-        end_pos: &Position,
+        start_sqr: (Option<u8>, Option<u8>),
+        end_sqr: &Square,
         move_type: &MoveType,
-    ) -> Vec<Position> {
-        let mut positions = match move_type {
+    ) -> Vec<Square> {
+        let mut sqrs = match move_type {
             MoveType::Normal {
                 capture: _,
                 promotion: _,
@@ -1422,138 +1396,138 @@ impl Game {
             MoveType::Castle { side: _ } => self.board.find(PieceType::King, color),
         };
 
-        if start_pos != (None, None) {
-            positions = positions
+        if start_sqr != (None, None) {
+            sqrs = sqrs
                 .iter()
-                .filter(|pos| -> bool {
-                    let has_col = match start_pos {
-                        (Some(col), _) => pos.col == col,
+                .filter(|sqr| -> bool {
+                    let has_file = match start_sqr {
+                        (Some(file), _) => sqr.file == file,
                         _ => true,
                     };
-                    let has_row = match start_pos {
-                        (_, Some(row)) => pos.row == row,
+                    let has_rank = match start_sqr {
+                        (_, Some(rank)) => sqr.rank == rank,
                         _ => true,
                     };
-                    has_col && has_row
+                    has_file && has_rank
                 })
                 .cloned()
                 .collect();
         }
 
-        let mut valid_positions = Vec::new();
-        for pos in positions {
+        let mut valid_sqrs = Vec::new();
+        for sqr in sqrs {
             if self.is_legal(
                 &Piece {
                     color,
                     piece_type: piece,
                 },
-                &pos,
-                &end_pos,
-                &move_type,
+                &sqr,
+                end_sqr,
+                move_type,
             ) {
-                valid_positions.push(pos);
+                valid_sqrs.push(sqr);
             }
         }
 
-        return valid_positions;
+        valid_sqrs
     }
 
-    /// Checks if the move representation has to contain the column or row of the piece to move
+    /// Checks if the move representation has to contain the column or rank of the piece to move
     /// asuming that the move is legal
     ///
     /// # Arguments
     /// * `piece`: The type of piece to move
     /// * `color`: The color of the piece to move
-    /// * `start_pos`: The starting position of the piece to move
-    /// * `end_pos`: The ending position of the piece to move
+    /// * `start_sqr`: The starting square of the piece to move
+    /// * `end_sqr`: The ending square of the piece to move
     /// * `move_type`: The type of move to make
     ///
     /// # Returns
     /// A tuple containing two booleans:
     /// * The first boolean indicates if the column of the piece to move has to be included in the move representation
-    /// * The second boolean indicates if the row of the piece to move has to be included in the move representation
+    /// * The second boolean indicates if the rank of the piece to move has to be included in the move representation
     ///
     fn move_ambiguity(
         &self,
         piece: PieceType,
         color: Color,
-        start_pos: (Option<u8>, Option<u8>),
-        end_pos: &Position,
+        start_sqr: (Option<u8>, Option<u8>),
+        end_sqr: &Square,
         move_type: &MoveType,
     ) -> (bool, bool) {
-        match start_pos {
+        match start_sqr {
             (None, None) => (false, false),
             (Some(_), None) => {
-                let positions = self.board.find(piece, color);
-                let valid_positions = positions
+                let sqrs = self.board.find(piece, color);
+                let valid_sqrs = sqrs
                     .iter()
-                    .filter(|pos| {
+                    .filter(|sqr| {
                         self.is_legal(
                             &Piece {
                                 color,
                                 piece_type: piece,
                             },
-                            &pos,
-                            &end_pos,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count();
-                (valid_positions > 1, false)
+                (valid_sqrs > 1, false)
             }
             (None, Some(_)) => {
-                let positions = self.board.find(piece, color);
-                let valid_positions = positions
+                let sqrs = self.board.find(piece, color);
+                let valid_sqrs = sqrs
                     .iter()
-                    .filter(|pos| {
+                    .filter(|sqr| {
                         self.is_legal(
                             &Piece {
                                 color,
                                 piece_type: piece,
                             },
-                            &pos,
-                            &end_pos,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count();
-                (false, valid_positions > 1)
+                (false, valid_sqrs > 1)
             }
-            (Some(col), Some(row)) => {
-                let positions = self.board.find(piece, color);
-                let col_ambiguity = positions
+            (Some(file), Some(rank)) => {
+                let sqrs = self.board.find(piece, color);
+                let file_ambiguity = sqrs
                     .iter()
-                    .filter(|pos| pos.row == row)
-                    .filter(|pos| {
+                    .filter(|sqr| sqr.rank == rank)
+                    .filter(|sqr| {
                         self.is_legal(
                             &Piece {
                                 color,
                                 piece_type: piece,
                             },
-                            &pos,
-                            &end_pos,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count()
                     > 1;
-                let row_ambiguity = positions
+                let rank_ambiguity = sqrs
                     .iter()
-                    .filter(|pos| pos.col == col)
-                    .filter(|pos| {
+                    .filter(|sqr| sqr.file == file)
+                    .filter(|sqr| {
                         self.is_legal(
                             &Piece {
                                 color,
                                 piece_type: piece,
                             },
-                            &pos,
-                            &end_pos,
-                            &move_type,
+                            sqr,
+                            end_sqr,
+                            move_type,
                         )
                     })
                     .count()
                     > 1;
-                (col_ambiguity, row_ambiguity)
+                (file_ambiguity, rank_ambiguity)
             }
         }
     }
@@ -1562,8 +1536,8 @@ impl Game {
     ///
     /// # Arguments
     /// * `piece`: The king piece to castle
-    /// * `start_pos`: The starting position of the king piece
-    /// * `end_pos`: The ending position of the king piece
+    /// * `start_sqr`: The starting square of the king piece
+    /// * `end_sqr`: The ending square of the king piece
     /// * `side`: The side to castle
     ///
     /// # Returns
@@ -1572,53 +1546,53 @@ impl Game {
     fn is_castle_legal(
         &self,
         piece: &Piece,
-        start_pos: &Position,
-        end_pos: &Position,
+        start_sqr: &Square,
+        end_sqr: &Square,
         side: &CastleType,
     ) -> bool {
-        if piece.piece_type != PieceType::King || start_pos.row != end_pos.row {
+        if piece.piece_type != PieceType::King || start_sqr.rank != end_sqr.rank {
             return false;
         }
 
         match side {
             CastleType::KingSide => {
-                if end_pos.col != 6 {
+                if end_sqr.file != 6 {
                     return false;
                 }
-                if piece.color == Color::White && self.castling_rights & 0b1000 == 0 {
-                    return false;
-                } else if piece.color == Color::Black && self.castling_rights & 0b0010 == 0 {
+                if (piece.color == Color::White && self.castling_rights & 0b1000 == 0)
+                    || (piece.color == Color::Black && self.castling_rights & 0b0010 == 0)
+                {
                     return false;
                 }
             }
             CastleType::QueenSide => {
-                if end_pos.col != 2 {
+                if end_sqr.file != 2 {
                     return false;
                 }
-                if piece.color == Color::White && self.castling_rights & 0b0100 == 0 {
-                    return false;
-                } else if piece.color == Color::Black && self.castling_rights & 0b0001 == 0 {
+                if (piece.color == Color::White && self.castling_rights & 0b0100 == 0)
+                    || (piece.color == Color::Black && self.castling_rights & 0b0001 == 0)
+                {
                     return false;
                 }
             }
         }
-        let col_range = if end_pos.col < start_pos.col {
-            end_pos.col..=start_pos.col
+        let file_range = if end_sqr.file < start_sqr.file {
+            end_sqr.file..=start_sqr.file
         } else {
-            start_pos.col..=end_pos.col
+            start_sqr.file..=end_sqr.file
         };
-        for col in col_range {
-            let new_pos = Position::new(col, start_pos.row).unwrap();
-            if (&new_pos != start_pos && self.board.is_ocupied(&new_pos))
+        for file in file_range {
+            let new_sqr = Square::new(file, start_sqr.rank).unwrap();
+            if (&new_sqr != start_sqr && self.board.is_ocupied(&new_sqr))
                 || self.board.is_attacked(
-                    Position::new(col, start_pos.row).unwrap(),
+                    Square::new(file, start_sqr.rank).unwrap(),
                     piece.color.opposite(),
                 )
             {
                 return false;
             }
         }
-        return true;
+        true
     }
 
     /// Checks if there are legal moves for the current player
@@ -1633,18 +1607,18 @@ impl Game {
             Color::Black
         };
 
-        for piece_pos in self.board.find_all(color) {
-            let piece = self.board.get_piece(&piece_pos).unwrap();
-            for col in 0..8 {
-                for row in 0..8 {
-                    let end_pos = Position::new(col, row).unwrap();
+        for piece_sqr in self.board.find_all(color) {
+            let piece = self.board.get_piece(&piece_sqr).unwrap();
+            for file in 0..8 {
+                for rank in 0..8 {
+                    let end_sqr = Square::new(file, rank).unwrap();
 
                     let mut board = self.board.clone();
-                    if !board.can_move(&piece_pos, &end_pos).unwrap() {
+                    if !board.can_move(&piece_sqr, &end_sqr).unwrap() {
                         continue;
                     }
 
-                    board.move_piece(&piece_pos, &end_pos).unwrap();
+                    board.move_piece(&piece_sqr, &end_sqr).unwrap();
 
                     let king = board.find(PieceType::King, piece.color)[0];
                     if !board.is_attacked(king, piece.color.opposite()) {
@@ -1680,7 +1654,10 @@ impl fmt::Display for Game {
 #[cfg(test)]
 mod tests {
 
-    use crate::core::{Color, MoveType, PieceType, Position};
+    use crate::{
+        core::{Color, MoveType, PieceType, Square},
+        parsing::{fen, square},
+    };
 
     use super::*;
 
@@ -1717,8 +1694,7 @@ mod tests {
 
     #[test]
     fn test_from_fen() {
-        let game =
-            Game::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let game: Game = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(
             game.fen(),
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -1859,16 +1835,18 @@ mod tests {
 
     #[test]
     fn test_is_castle_legal_no_rights_kingside() {
-        let mut game = Game::default();
-        game.castling_rights = 0;
+        let game = Game {
+            castling_rights: 0,
+            ..Default::default()
+        };
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 
-        let white_start = Position::from_string("e1").unwrap();
-        let black_start = Position::from_string("e8").unwrap();
+        let white_start = square!("e1");
+        let black_start = square!("e8");
 
-        let white_end = Position::from_string("g1").unwrap();
-        let black_end = Position::from_string("g8").unwrap();
+        let white_end = square!("g1");
+        let black_end = square!("g8");
 
         assert!(!game.is_castle_legal(
             &white_king,
@@ -1886,16 +1864,18 @@ mod tests {
 
     #[test]
     fn test_is_castle_legal_no_rights_queenside() {
-        let mut game = Game::default();
-        game.castling_rights = 0;
+        let game = Game {
+            castling_rights: 0,
+            ..Default::default()
+        };
         let white_king = Piece::new(Color::White, PieceType::King);
         let black_king = Piece::new(Color::Black, PieceType::King);
 
-        let white_start = Position::from_string("e1").unwrap();
-        let black_start = Position::from_string("e8").unwrap();
+        let white_start = square!("e1");
+        let black_start = square!("e8");
 
-        let white_end = Position::from_string("c1").unwrap();
-        let black_end = Position::from_string("c8").unwrap();
+        let white_end = square!("c1");
+        let black_end = square!("c8");
 
         assert!(!game.is_castle_legal(
             &white_king,
@@ -1917,8 +1897,8 @@ mod tests {
 
         assert!(!game.is_legal(
             &Piece::new(Color::White, PieceType::Pawn),
-            &Position::from_string("e2").unwrap(),
-            &Position::from_string("e4").unwrap(),
+            &square!("e2"),
+            &square!("e4"),
             &MoveType::Normal {
                 capture: false,
                 promotion: Some(PieceType::Queen)
@@ -1931,8 +1911,8 @@ mod tests {
         let game = Game::default();
         assert!(!game.is_legal(
             &Piece::new(Color::White, PieceType::Knight),
-            &Position::from_string("e1").unwrap(),
-            &Position::from_string("e1").unwrap(),
+            &square!("e1"),
+            &square!("e1"),
             &MoveType::Castle {
                 side: CastleType::KingSide,
             },
@@ -2026,57 +2006,45 @@ mod tests {
     #[test]
     fn test_get_piece_at() {
         let game = Game::default();
-        let piece = game
-            .get_piece_at(Position::from_string("e2").unwrap())
-            .unwrap();
+        let piece = game.get_piece_at(square!("e2")).unwrap();
         assert_eq!(piece.piece_type, PieceType::Pawn);
         assert_eq!(piece.color, Color::White);
 
-        assert!(game
-            .get_piece_at(Position::from_string("e4").unwrap())
-            .is_none());
+        assert!(game.get_piece_at(square!("e4")).is_none());
     }
 
     #[test]
     fn test_get_legal_moves() {
         let mut game = Game::default();
-        let legal_moves = game.get_legal_moves(Position::from_string("e2").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e2"));
 
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("e3").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("e4").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e3")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e4")));
 
-        let legal_moves = game.get_legal_moves(Position::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 0);
 
         game.move_piece("e4").unwrap();
 
-        let legal_moves = game.get_legal_moves(Position::from_string("e7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e7"));
 
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("e6").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("e5").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e6")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e5")));
     }
 
     #[test]
     fn test_get_legal_moves_no_piece() {
         let game = Game::default();
-        let legal_moves = game.get_legal_moves(Position::from_string("e4").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e4"));
         assert_eq!(legal_moves.len(), 0);
     }
 
     #[test]
     fn test_get_legal_moves_oposite_color() {
         let game = Game::default();
-        let legal_moves = game.get_legal_moves(Position::from_string("e7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e7"));
         assert_eq!(legal_moves.len(), 0);
     }
 
@@ -2090,7 +2058,7 @@ mod tests {
         game.move_piece("Bb5").unwrap();
         game.move_piece("a6").unwrap();
 
-        let legal_moves = game.get_legal_moves(Position::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 3);
         assert!(legal_moves.iter().any(|mov| matches!(
             mov.move_type,
@@ -2100,7 +2068,7 @@ mod tests {
         )));
         assert!(legal_moves
             .iter()
-            .any(|mov| matches!(mov.rook_from, Some(Position { col: 7, row: 0 }))));
+            .any(|mov| matches!(mov.rook_from, Some(Square { file: 7, rank: 0 }))));
 
         let mut game = Game::default();
         game.move_piece("d4").unwrap();
@@ -2112,7 +2080,7 @@ mod tests {
         game.move_piece("Qd2").unwrap();
         game.move_piece("Qd7").unwrap();
 
-        let legal_moves = game.get_legal_moves(Position::from_string("e1").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e1"));
         assert_eq!(legal_moves.len(), 2);
         assert!(legal_moves.iter().any(|mov| matches!(
             mov.move_type,
@@ -2122,7 +2090,7 @@ mod tests {
         )));
         assert!(legal_moves
             .iter()
-            .any(|mov| matches!(mov.rook_from, Some(Position { col: 0, row: 0 }))));
+            .any(|mov| matches!(mov.rook_from, Some(Square { file: 0, rank: 0 }))));
     }
 
     #[test]
@@ -2133,14 +2101,10 @@ mod tests {
         game.move_piece("e5").unwrap();
         game.move_piece("f5").unwrap();
 
-        let legal_moves = game.get_legal_moves(Position::from_string("e5").unwrap());
+        let legal_moves = game.get_legal_moves(square!("e5"));
         assert_eq!(legal_moves.len(), 2);
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("e6").unwrap()));
-        assert!(legal_moves
-            .iter()
-            .any(|m| m.to == Position::from_string("f6").unwrap()));
+        assert!(legal_moves.iter().any(|m| m.to == square!("e6")));
+        assert!(legal_moves.iter().any(|m| m.to == square!("f6")));
     }
 
     #[test]
@@ -2155,14 +2119,11 @@ mod tests {
         game.move_piece("cxb7").unwrap();
         game.move_piece("a5").unwrap();
 
-        let legal_moves = game.get_legal_moves(Position::from_string("b7").unwrap());
+        let legal_moves = game.get_legal_moves(square!("b7"));
         assert_eq!(legal_moves.len(), 2);
         assert_eq!(
-            legal_moves.iter().map(|v| v.to).collect::<Vec<Position>>(),
-            vec![
-                Position::from_string("a8").unwrap(),
-                Position::from_string("c8").unwrap()
-            ]
+            legal_moves.iter().map(|v| v.to).collect::<Vec<Square>>(),
+            vec![square!("a8"), square!("c8")]
         );
         assert!(matches!(
             legal_moves[0].move_type,
@@ -2577,31 +2538,31 @@ mod tests {
     }
 
     #[test]
-    fn test_get_castle_rook_pos() {
+    fn test_get_castle_rook_sqr() {
         let mut game = Game::default();
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::KingSide),
-            Some(Position::from_string("h1").unwrap())
+            game.get_castle_rook_sqr(CastleType::KingSide),
+            Some(square!("h1"))
         );
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::QueenSide),
-            Some(Position::from_string("a1").unwrap())
+            game.get_castle_rook_sqr(CastleType::QueenSide),
+            Some(square!("a1"))
         );
 
         game.move_piece("e4").unwrap();
 
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::KingSide),
-            Some(Position::from_string("h8").unwrap())
+            game.get_castle_rook_sqr(CastleType::KingSide),
+            Some(square!("h8"))
         );
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::QueenSide),
-            Some(Position::from_string("a8").unwrap())
+            game.get_castle_rook_sqr(CastleType::QueenSide),
+            Some(square!("a8"))
         );
     }
 
     #[test]
-    fn test_get_castle_rook_pos_after_castle() {
+    fn test_get_castle_rook_sqr_after_castle() {
         let mut game = Game::default();
         game.move_piece("e4").unwrap();
         game.move_piece("e5").unwrap();
@@ -2612,23 +2573,23 @@ mod tests {
         game.move_piece("O-O").unwrap();
 
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::KingSide),
-            Some(Position::from_string("h8").unwrap())
+            game.get_castle_rook_sqr(CastleType::KingSide),
+            Some(square!("h8"))
         );
         assert_eq!(
-            game.get_castle_rook_pos(CastleType::QueenSide),
-            Some(Position::from_string("a8").unwrap())
+            game.get_castle_rook_sqr(CastleType::QueenSide),
+            Some(square!("a8"))
         );
 
         game.move_piece("O-O").unwrap();
 
-        assert_eq!(game.get_castle_rook_pos(CastleType::KingSide), None);
-        assert_eq!(game.get_castle_rook_pos(CastleType::QueenSide), None);
+        assert_eq!(game.get_castle_rook_sqr(CastleType::KingSide), None);
+        assert_eq!(game.get_castle_rook_sqr(CastleType::QueenSide), None);
 
         game.move_piece("a3").unwrap();
 
-        assert_eq!(game.get_castle_rook_pos(CastleType::KingSide), None);
-        assert_eq!(game.get_castle_rook_pos(CastleType::QueenSide), None);
+        assert_eq!(game.get_castle_rook_sqr(CastleType::KingSide), None);
+        assert_eq!(game.get_castle_rook_sqr(CastleType::QueenSide), None);
     }
 
     #[test]
@@ -2673,7 +2634,7 @@ mod tests {
 
     #[test]
     fn test_stalemate_pgn() {
-        let mut game = Game::from_fen("6k1/8/6K1/5Q2/8/8/8/8 w - - 0 1").unwrap();
+        let mut game: Game = fen!("6k1/8/6K1/5Q2/8/8/8/8 w - - 0 1");
         game.move_piece("Qf6").unwrap();
         println!("{}", game.pgn());
         assert!(game.pgn().contains("[Result \"1/2-1/2\"]"));
@@ -2697,14 +2658,14 @@ mod tests {
 
     #[test]
     fn test_fifty_move_rule() {
-        let mut game = Game::from_fen("8/4P3/8/8/8/4K3/8/4k3 w - - 99 50").unwrap();
+        let mut game: Game = fen!("8/4P3/8/8/8/4K3/8/4k3 w - - 99 50");
         game.move_piece("Kd3").unwrap();
         assert_eq!(game.status, GameStatus::Draw(DrawReason::FiftyMoveRule));
     }
 
     #[test]
     fn test_stalemate() {
-        let mut game = Game::from_fen("8/8/8/8/4Q3/4K3/8/4k3 w - - 0 1").unwrap();
+        let mut game: Game = fen!("8/8/8/8/4Q3/4K3/8/4k3 w - - 0 1");
         game.move_piece("Qd3").unwrap();
         assert!(game.stalemate());
         assert_eq!(game.status, GameStatus::Draw(DrawReason::Stalemate));
@@ -2712,7 +2673,7 @@ mod tests {
 
     #[test]
     fn test_insufficient_material() {
-        let mut game = Game::from_fen("8/8/8/8/8/3pK3/8/4kB2 w - - 0 1").unwrap();
+        let mut game: Game = fen!("8/8/8/8/8/3pK3/8/4kB2 w - - 0 1");
         game.move_piece("Bxd3").unwrap();
         assert!(game.insufficient_material());
         assert_eq!(
@@ -2764,15 +2725,13 @@ mod tests {
 
     #[test]
     fn test_move_ambiguity() {
-        let game =
-            Game::from_fen("r3k1nr/ppq2ppp/2nbp3/3p3b/3P4/2PB1N1P/PP3PP1/RNBQR1K1 w kq - 3 10")
-                .unwrap();
+        let game: Game = fen!("r3k1nr/ppq2ppp/2nbp3/3p3b/3P4/2PB1N1P/PP3PP1/RNBQR1K1 w kq - 3 10");
         assert_eq!(
             game.move_ambiguity(
                 PieceType::Knight,
                 Color::White,
                 (Some(1), None),
-                &Position::from_string("d2").unwrap(),
+                &square!("d2"),
                 &MoveType::Normal {
                     capture: false,
                     promotion: None
