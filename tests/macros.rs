@@ -1,6 +1,6 @@
 use chess_lab::core::{Square, Variant};
 use chess_lab::logic::Game;
-use chess_lab::parsing::{fen, square};
+use chess_lab::parsing::{fen, pgn, square};
 use chess_lab::variants::{Chess960, StandardChess, ThreeCheckChess};
 
 #[test]
@@ -48,4 +48,30 @@ fn fen_macro_constructs_the_inferred_type() {
     let three_check: ThreeCheckChess =
         fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     assert_eq!(three_check.fen(), START);
+}
+
+#[test]
+fn pgn_macro_constructs_the_inferred_type() {
+    const MOVES: &str = "1. e4 e5 2. Nf3 Nc6";
+
+    let input: &str = pgn!("1. e4 e5 2. Nf3 Nc6");
+    assert_eq!(input, MOVES);
+
+    let game: Game = pgn!("1. e4 e5 2. Nf3 Nc6");
+    assert!(game.pgn().contains(MOVES));
+
+    let standard: StandardChess = pgn!("1. e4 e5 2. Nf3 Nc6");
+    assert!(standard.pgn().contains(MOVES));
+
+    let chess960: Chess960 = pgn!("[Variant \"Chess960\"]\n1. e4 e5 2. Nf3 Nc6");
+    assert!(chess960.pgn().contains(MOVES));
+
+    let three_check: ThreeCheckChess = pgn!("[Variant \"Three-check\"]\n1. e4 e5 2. Nf3 Nc6");
+    assert!(three_check.pgn().contains(MOVES));
+}
+
+#[test]
+fn pgn_macro_uses_embedded_fen() {
+    let game: Game = pgn!("[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n1. e4");
+    assert_eq!(game.fen(), "4k3/8/8/8/4P3/8/8/4K3 b - - 0 1");
 }

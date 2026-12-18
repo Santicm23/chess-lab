@@ -142,10 +142,9 @@ impl VariantBuilder for Chess960 {
     ///
     /// # Example
     /// ```
-    /// # use chess_lab::core::VariantBuilder;
+    /// # use chess_lab::parsing::pgn;
     /// # use chess_lab::variants::Chess960;
-    /// let pgn = "[Variant \"Chess960\"]\n1. e4 e5 2. Nf3 Nc6";
-    /// let variant = Chess960::from_pgn(pgn).unwrap();
+    /// let variant: Chess960 = pgn!("[Variant \"Chess960\"]\n1. e4 e5 2. Nf3 Nc6");
     /// ```
     ///
     fn from_pgn(pgn: &str) -> Result<Chess960, PGNError> {
@@ -592,7 +591,7 @@ impl Variant for Chess960 {
 mod tests {
     use crate::{
         core::WinReason,
-        parsing::{fen, square},
+        parsing::{fen, pgn, square},
     };
 
     use super::*;
@@ -651,10 +650,11 @@ mod tests {
 
     #[test]
     fn test_from_pgn() {
-        let pgn = "[Variant \"Chess960\"]\n
+        let variant: Chess960 = pgn!(
+            "[Variant \"Chess960\"]\n
             [FEN \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n
-            1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
-        let variant = Chess960::from_pgn(pgn).unwrap();
+            1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"
+        );
         assert!(variant.pgn().contains("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"));
     }
 

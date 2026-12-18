@@ -27,7 +27,15 @@ use chess_lab::parsing::fen;
 
 let game: StandardChess = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 
-assert_eq!(game.fen(), fen);
+assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+```
+### From PGN (Compile-Time Validated)
+```rust
+use chess_lab::parsing::pgn;
+use chess_lab::variants::StandardChess;
+
+let game: StandardChess = pgn!("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6");
+assert!(game.pgn().contains("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"));
 ```
 ### Chess960
 ```rust

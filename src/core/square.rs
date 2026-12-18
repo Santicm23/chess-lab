@@ -319,6 +319,14 @@ mod tests {
     }
 
     #[test]
+    fn test_from_string() {
+        let sqr = Square::from_string("a1").unwrap();
+        assert_eq!(sqr.to_string(), "a1");
+        let sqr = Square::from_string("h8").unwrap();
+        assert_eq!(sqr.to_string(), "h8");
+    }
+
+    #[test]
     fn test_square_sub() {
         let sqr1 = square!("b2");
         let sqr2 = square!("a1");

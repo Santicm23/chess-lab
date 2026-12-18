@@ -115,11 +115,10 @@ impl VariantBuilder for ThreeCheckChess {
     ///
     /// # Examples
     /// ```
-    /// # use chess_lab::core::VariantBuilder;
+    /// # use chess_lab::parsing::pgn;
     /// # use chess_lab::variants::ThreeCheckChess;
-    /// let pgn = "[Event \"Three-check\"]\n[Variant \"Three-check\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
-    ///
-    /// let game = ThreeCheckChess::from_pgn(pgn).unwrap();
+    /// let game: ThreeCheckChess =
+    ///     pgn!("[Event \"Three-check\"]\n[Variant \"Three-check\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6");
     /// ```
     ///
     fn from_pgn(pgn: &str) -> Result<Self, PGNError> {
@@ -614,7 +613,7 @@ impl Variant for ThreeCheckChess {
 mod tests {
     use crate::{
         core::DrawReason,
-        parsing::{fen, square},
+        parsing::{fen, pgn, square},
     };
 
     use super::*;
@@ -652,9 +651,9 @@ mod tests {
 
     #[test]
     fn test_from_pgn() {
-        let pgn =
-            "[Event \"Three-check\"]\n[Variant \"Three-check\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
-        let variant = ThreeCheckChess::from_pgn(pgn).unwrap();
+        let variant: ThreeCheckChess = pgn!(
+            "[Event \"Three-check\"]\n[Variant \"Three-check\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"
+        );
         assert!(variant.pgn().contains("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"));
     }
 
