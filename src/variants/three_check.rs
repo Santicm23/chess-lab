@@ -1,3 +1,5 @@
+use chess_lab_parsing::parse_three_check_field;
+
 use crate::{
     core::{Color, GameStatus, Move, Piece, Square, Variant, VariantBuilder, WinReason},
     errors::{FenError, MoveError, PGNError},
@@ -37,7 +39,7 @@ impl Default for ThreeCheckChess {
     fn default() -> Self {
         Self {
             game: Game::default(),
-            checks: (0, 0),
+            checks: (3, 3),
         }
     }
 }
@@ -78,9 +80,18 @@ impl VariantBuilder for ThreeCheckChess {
     /// ```
     ///
     fn new(game: Game) -> Self {
+        let mut game = game;
+        let game_fen = game.fen();
+        let parts = game_fen.split_whitespace().collect::<Vec<_>>();
+        if parts.len() == 6 {
+            game.starting_fen = format!(
+                "{} {} {} {} 3+3 {} {}",
+                parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]
+            );
+        }
         Self {
             game,
-            checks: (0, 0),
+            checks: (3, 3),
         }
     }
 
@@ -102,7 +113,27 @@ impl VariantBuilder for ThreeCheckChess {
     /// ```
     ///
     fn from_fen(fen: &str) -> Result<Self, FenError> {
-        Ok(Self::new(Game::from_fen(fen)?))
+        let parts = fen.split_whitespace().collect::<Vec<_>>();
+        let checks = match parts.len() {
+            6 => (3, 3),
+            7 => parse_three_check_field(parts[4]).map_err(|_| FenError::new(fen.to_string()))?,
+            _ => return Err(FenError::new(fen.to_string())),
+        };
+
+        // In extended Three-Check FEN, remove the check field before parsing
+        // the standard six fields through Game::from_fen.
+        let standard_fen = if parts.len() == 7 {
+            format!(
+                "{} {} {} {} {} {}",
+                parts[0], parts[1], parts[2], parts[3], parts[5], parts[6]
+            )
+        } else {
+            fen.to_string()
+        };
+
+        let mut variant = Self::new(Game::from_fen(&standard_fen)?);
+        variant.checks = checks;
+        Ok(variant)
     }
 
     /// Creates a new instance of the [ThreeCheckChess] [Variant] from a PGN string
@@ -192,18 +223,19 @@ impl Variant for ThreeCheckChess {
     /// ```
     ///
     fn move_piece(&mut self, move_str: &str) -> Result<GameStatus, MoveError> {
+        let moving_white = self.game.is_white_turn;
         let status = self.game.move_piece(move_str)?;
         if let GameStatus::InProgress = status {
             if self.game.check() {
-                if self.game.is_white_turn {
-                    self.checks.1 += 1;
-                    if self.checks.1 >= 3 {
-                        return Ok(GameStatus::BlackWins(WinReason::Checkmate));
+                if moving_white {
+                    self.checks.0 = self.checks.0.saturating_sub(1);
+                    if self.checks.0 == 0 {
+                        return Ok(GameStatus::WhiteWins(WinReason::Checkmate));
                     }
                 } else {
-                    self.checks.0 += 1;
-                    if self.checks.0 >= 3 {
-                        return Ok(GameStatus::WhiteWins(WinReason::Checkmate));
+                    self.checks.1 = self.checks.1.saturating_sub(1);
+                    if self.checks.1 == 0 {
+                        return Ok(GameStatus::BlackWins(WinReason::Checkmate));
                     }
                 }
             }
@@ -221,18 +253,20 @@ impl Variant for ThreeCheckChess {
     /// game.move_piece("e4").unwrap();
     /// game.undo();
     ///
-    /// assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    /// assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1");
     /// ```
     ///
     fn undo(&mut self) {
-        if self.game.check() {
-            if self.game.is_white_turn {
-                self.checks.1 -= 1;
+        let was_checked = self.game.check();
+        let mover_was_white = !self.game.is_white_turn;
+        self.game.undo();
+        if was_checked {
+            if mover_was_white {
+                self.checks.0 = self.checks.0.saturating_add(1).min(3);
             } else {
-                self.checks.0 -= 1;
+                self.checks.1 = self.checks.1.saturating_add(1).min(3);
             }
         }
-        self.game.undo();
     }
 
     /// Redoes the last undone [Move] and reapplies check counters
@@ -246,16 +280,17 @@ impl Variant for ThreeCheckChess {
     /// game.undo();
     /// game.redo();
     ///
-    /// assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+    /// assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 3+3 0 1");
     /// ```
     ///
     fn redo(&mut self) {
+        let mover_will_be_white = self.game.is_white_turn;
         self.game.redo();
         if self.game.check() {
-            if self.game.is_white_turn {
-                self.checks.1 += 1;
+            if mover_will_be_white {
+                self.checks.0 = self.checks.0.saturating_sub(1);
             } else {
-                self.checks.0 += 1;
+                self.checks.1 = self.checks.1.saturating_sub(1);
             }
         }
     }
@@ -293,11 +328,27 @@ impl Variant for ThreeCheckChess {
     /// let game = ThreeCheckChess::default();
     /// let fen = game.fen();
     ///
-    /// assert_eq!(fen, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    /// assert_eq!(fen, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1");
     /// ```
     ///
     fn fen(&self) -> String {
-        self.game.fen()
+        let game_fen = self.game.fen();
+        let parts = game_fen.split_whitespace().collect::<Vec<_>>();
+        if parts.len() == 6 {
+            format!(
+                "{} {} {} {} {}+{} {} {}",
+                parts[0],
+                parts[1],
+                parts[2],
+                parts[3],
+                self.checks.0,
+                self.checks.1,
+                parts[4],
+                parts[5]
+            )
+        } else {
+            self.game.fen()
+        }
     }
 
     /// Returns the piece at a given Square
@@ -582,12 +633,31 @@ impl Variant for ThreeCheckChess {
     /// let starting_fen = game.get_starting_fen();
     /// assert_eq!(
     ///     starting_fen,
-    ///     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    ///     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
     /// );
     /// ```
     ///
     fn get_starting_fen(&self) -> String {
-        self.game.starting_fen.clone()
+        let parts = self
+            .game
+            .starting_fen
+            .split_whitespace()
+            .collect::<Vec<_>>();
+        if parts.len() == 6 {
+            format!(
+                "{} {} {} {} {}+{} {} {}",
+                parts[0],
+                parts[1],
+                parts[2],
+                parts[3],
+                self.checks.0,
+                self.checks.1,
+                parts[4],
+                parts[5]
+            )
+        } else {
+            self.game.starting_fen.clone()
+        }
     }
 
     /// Returns the status of the game
@@ -628,25 +698,45 @@ mod tests {
         let variant = ThreeCheckChess::default();
         assert_eq!(
             variant.fen(),
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
         );
-        assert_eq!(variant.checks, (0, 0));
+        assert_eq!(variant.checks, (3, 3));
     }
 
     #[test]
     fn test_new() {
         let game = Game::default();
         let variant = ThreeCheckChess::new(game.clone());
-        assert_eq!(variant.fen(), game.fen());
-        assert_eq!(variant.checks, (0, 0));
+        assert_eq!(
+            variant.fen(),
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
+        );
+        assert_eq!(variant.checks, (3, 3));
     }
 
     #[test]
     fn test_from_fen() {
-        let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let variant: ThreeCheckChess =
-            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-        assert_eq!(variant.fen(), fen);
+        let lichess_fen = "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3";
+        let variant = ThreeCheckChess::from_fen(lichess_fen).unwrap();
+        assert_eq!(variant.checks, (3, 3));
+        assert_eq!(variant.game.en_passant, Some(square!("f6")));
+        assert_eq!(variant.game.halfmove_clock, 0);
+        assert_eq!(variant.game.fullmove_number, 3);
+        assert_eq!(variant.fen(), lichess_fen);
+
+        let standard_variant =
+            ThreeCheckChess::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+                .unwrap();
+        assert_eq!(standard_variant.checks, (3, 3));
+
+        assert!(ThreeCheckChess::from_fen(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 4+3 0 1"
+        )
+        .is_err());
+        assert!(ThreeCheckChess::from_fen(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3x3 0 1"
+        )
+        .is_err());
     }
 
     #[test]
@@ -678,7 +768,7 @@ mod tests {
         assert_eq!(status, GameStatus::InProgress);
         assert_eq!(
             variant.fen(),
-            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 3+3 0 1"
         );
     }
 
@@ -705,12 +795,12 @@ mod tests {
         variant.undo();
         assert_eq!(
             variant.fen(),
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
         );
         variant.redo();
         assert_eq!(
             variant.fen(),
-            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 3+3 0 1"
         );
     }
 
@@ -832,7 +922,7 @@ mod tests {
 
         assert_eq!(
             starting_fen,
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
         );
     }
 
@@ -843,37 +933,36 @@ mod tests {
     }
 
     #[test]
-    fn test_check_increments_counter() {
-        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
+    fn test_check_decrements_remaining_counter() {
+        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 3+3 0 1").unwrap();
 
         let status = game.move_piece("Qe7+").unwrap();
 
         assert_eq!(status, GameStatus::InProgress);
-        assert_eq!(game.checks, (1, 0));
+        assert_eq!(game.checks, (2, 3));
     }
 
     #[test]
     fn test_third_check_wins() {
-        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
-        game.checks = (2, 0);
+        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 1+3 0 1").unwrap();
 
         let status = game.move_piece("Qe7+").unwrap();
 
         assert_eq!(status, GameStatus::WhiteWins(WinReason::Checkmate));
-        assert_eq!(game.checks, (3, 0));
+        assert_eq!(game.checks, (0, 3));
     }
 
     #[test]
     fn test_undo_redo_adjusts_checks() {
-        let mut game: ThreeCheckChess = fen!("4k3/8/8/8/8/8/4Q3/4K3 w - - 0 1");
+        let mut game = ThreeCheckChess::from_fen("4k3/8/8/8/8/8/4Q3/4K3 w - - 3+3 0 1").unwrap();
 
         game.move_piece("Qe7+").unwrap();
-        assert_eq!(game.checks, (1, 0));
+        assert_eq!(game.checks, (2, 3));
 
         game.undo();
-        assert_eq!(game.checks, (0, 0));
+        assert_eq!(game.checks, (3, 3));
 
         game.redo();
-        assert_eq!(game.checks, (1, 0));
+        assert_eq!(game.checks, (2, 3));
     }
 }

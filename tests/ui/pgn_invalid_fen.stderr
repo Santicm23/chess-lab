@@ -1,5 +1,5 @@
-error: Invalid PGN: invalid FEN tag: FEN must have 6 space-separated fields, found 3.
-       Expected: <pieces> <turn> <castling> <en-passant> <halfmove> <fullmove>
+error: Invalid PGN: invalid FEN tag: FEN must have 6 or 7 space-separated fields, found 3.
+       Expected: <pieces> <turn> <castling> <en-passant> [<checks>] <halfmove> <fullmove>
  --> tests/ui/pgn_invalid_fen.rs:4:18
   |
 4 |     let _ = pgn!("[FEN \"not a FEN\"]\n1. e4");

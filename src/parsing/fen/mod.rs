@@ -1,4 +1,6 @@
-use chess_lab_parsing::{parse_fen_fields, validate_piece_placement, FenColor};
+use chess_lab_parsing::{
+    normalize_variant_fen, parse_fen_fields, validate_fen, validate_piece_placement, FenColor,
+};
 
 use crate::{
     core::{Piece, Square, VariantBuilder},
@@ -61,7 +63,9 @@ pub fn from_fen<'a, T: FromFen<'a>>(fen: &'a str) -> T {
 /// ```
 ///
 pub fn parse_fen(fen: &str) -> Result<Game, FenError> {
-    let fields = parse_fen_fields(fen).map_err(|_| FenError::new(fen.to_string()))?;
+    validate_fen(fen).map_err(|_| FenError::new(fen.to_string()))?;
+    let standard_fen = normalize_variant_fen(fen);
+    let fields = parse_fen_fields(&standard_fen).map_err(|_| FenError::new(fen.to_string()))?;
 
     let mut game = Game::default();
     game.starting_fen = fen.to_string();

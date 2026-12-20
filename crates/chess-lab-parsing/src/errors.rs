@@ -16,9 +16,15 @@ pub enum ParsingSquareError {
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ParsingFenError {
     #[error(
-        "FEN must have 6 space-separated fields, found {0}.\nExpected: <pieces> <turn> <castling> <en-passant> <halfmove> <fullmove>"
+        "FEN must have 6 or 7 space-separated fields, found {0}.\nExpected: <pieces> <turn> <castling> <en-passant> [<checks>] <halfmove> <fullmove>"
     )]
     InvalidFenStructure(usize),
+
+    #[error("Three-check FEN check field must be '<white>+<black>', got '{0}'")]
+    InvalidThreeCheckField(String),
+
+    #[error("Three-check remaining checks must be between 0 and 3, got '{0}'")]
+    InvalidThreeCheckCount(String),
 
     #[error("Piece placement must have 8 ranks separated by '/', found {0}")]
     InvalidRanks(usize),

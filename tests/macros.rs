@@ -47,7 +47,35 @@ fn fen_macro_constructs_the_inferred_type() {
 
     let three_check: ThreeCheckChess =
         fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    assert_eq!(three_check.fen(), START);
+    assert_eq!(
+        three_check.fen(),
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"
+    );
+}
+
+#[test]
+fn three_check_fen_accepts_lichess_extension() {
+    let game: ThreeCheckChess =
+        fen!("rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3");
+
+    assert_eq!(game.checks, (3, 3));
+    assert_eq!(
+        game.fen(),
+        "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3"
+    );
+}
+
+#[test]
+fn standard_and_chess960_ignore_three_check_extension() {
+    let standard: StandardChess =
+        fen!("rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3");
+    let chess960: Chess960 =
+        fen!("rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3");
+
+    assert_eq!(standard.get_en_passant(), Some(square!("f6")));
+    assert_eq!(chess960.get_en_passant(), Some(square!("f6")));
+    assert_eq!(standard.get_halfmove_clock(), 0);
+    assert_eq!(chess960.get_fullmove_number(), 3);
 }
 
 #[test]
