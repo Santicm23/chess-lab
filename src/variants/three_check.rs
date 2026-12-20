@@ -81,18 +81,21 @@ impl VariantBuilder for ThreeCheckChess {
     ///
     fn new(game: Game) -> Self {
         let mut game = game;
-        let game_fen = game.fen();
-        let parts = game_fen.split_whitespace().collect::<Vec<_>>();
-        if parts.len() == 6 {
+        let mut checks = (3, 3);
+        let parts = game.starting_fen.split_whitespace().collect::<Vec<_>>();
+
+        if parts.len() == 7 {
+            if let Ok(parsed) = parse_three_check_field(parts[4]) {
+                checks = parsed;
+            }
+        } else if parts.len() == 6 {
             game.starting_fen = format!(
                 "{} {} {} {} 3+3 {} {}",
                 parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]
             );
         }
-        Self {
-            game,
-            checks: (3, 3),
-        }
+
+        Self { game, checks }
     }
 
     /// Creates a new instance of the [ThreeCheckChess] [Variant] from a FEN string

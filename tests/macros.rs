@@ -79,6 +79,15 @@ fn standard_and_chess960_ignore_three_check_extension() {
 }
 
 #[test]
+fn pgn_rejects_malformed_three_check_extension() {
+    let result: Result<ThreeCheckChess, _> = chess_lab::parsing::pgn::parse_pgn(
+        "[Variant \"Three-check\"]\n[FEN \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 4+3 0 1\"]\n1. e4",
+    );
+
+    assert!(result.is_err());
+}
+
+#[test]
 fn pgn_macro_constructs_the_inferred_type() {
     const MOVES: &str = "1. e4 e5 2. Nf3 Nc6";
 
@@ -102,4 +111,21 @@ fn pgn_macro_constructs_the_inferred_type() {
 fn pgn_macro_uses_embedded_fen() {
     let game: Game = pgn!("[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n1. e4");
     assert_eq!(game.fen(), "4k3/8/8/8/4P3/8/8/4K3 b - - 0 1");
+}
+
+#[test]
+fn pgn_macro_accepts_extended_fen_for_variants() {
+    let standard: StandardChess =
+        pgn!("[FEN \"rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3\"]\n1. d3");
+    let chess960: Chess960 = pgn!(
+        "[Variant \"Chess960\"]\n[FEN \"rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 3+3 0 3\"]\n1. d3"
+    );
+    let three_check: ThreeCheckChess = pgn!(
+        "[Variant \"Three-check\"]\n[FEN \"rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 2+1 0 3\"]\n1. d3"
+    );
+
+    assert_eq!(standard.get_en_passant(), None);
+    assert_eq!(chess960.get_en_passant(), None);
+    assert_eq!(three_check.get_en_passant(), None);
+    assert_eq!(three_check.checks, (2, 1));
 }
