@@ -1,7 +1,5 @@
-use rand::Rng;
-
 use crate::{
-    core::{Color, GameStatus, Move, Piece, Position, Variant, VariantBuilder},
+    core::{Color, GameStatus, Move, Piece, Square, Variant, VariantBuilder},
     errors::{Chess960SPIDError, FenError, MoveError, PGNError},
     logic::Game,
     parsing::{
@@ -11,7 +9,7 @@ use crate::{
     utils::os::{read_file, write_file},
 };
 
-/// Chess960 is a variant of chess that uses the same rules as [standard chess](crate::variants::StandardChess), but the starting position of the pieces is randomized.
+/// Chess960 is a variant of chess that uses the same rules as [standard chess](crate::variants::StandardChess), but the starting Square of the pieces is randomized.
 ///
 /// # Attributes
 /// * `game` - The [Game] struct that contains the current state of the game
@@ -23,6 +21,23 @@ pub struct Chess960 {
 }
 
 impl Chess960 {
+    /// Creates a new instance of the [Chess960] [Variant] from a SPID (Starting Square ID)
+    ///
+    /// # Arguments
+    /// * `spid` - The SPID that represents the starting Square of the pieces
+    ///
+    /// # Returns
+    /// A `Result<Chess960, Chess960SPIDError>` object
+    /// * `Ok(Chess960)` - A [Chess960] struct with the game
+    /// * `Err(Chess960SPIDError)` - An error that indicates that the SPID is invalid
+    ///
+    /// # Example
+    /// ```
+    /// # use chess_lab::variants::Chess960;
+    /// let spid: u16 = 518;
+    /// let variant = Chess960::from_spid(spid).unwrap();
+    /// ```
+    ///
     pub fn from_spid(spid: u16) -> Result<Chess960, Chess960SPIDError> {
         let fen = get_fen_from_chess960_spid(spid)?;
         let mut game = Game::from_fen(fen.as_str()).unwrap();
@@ -32,10 +47,10 @@ impl Chess960 {
 }
 
 impl Default for Chess960 {
-    /// Generates a random starting position for the pieces
+    /// Generates a random starting Square for the pieces
     ///
     /// # Returns
-    /// A [Chess960] struct with a random starting position
+    /// A [Chess960] struct with a random starting Square
     ///
     /// # Example
     /// ```
@@ -44,7 +59,7 @@ impl Default for Chess960 {
     /// ```
     ///
     fn default() -> Chess960 {
-        let spid: u16 = rand::thread_rng().gen_range(0..960);
+        let spid: u16 = rand::random_range(0..960);
 
         Chess960::from_spid(spid).unwrap()
     }
@@ -105,7 +120,8 @@ impl VariantBuilder for Chess960 {
     /// # use chess_lab::core::VariantBuilder;
     /// # use chess_lab::variants::Chess960;
     /// let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    /// let variant = Chess960::from_fen(fen).unwrap();
+    /// use chess_lab::parsing::fen;
+    /// let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     /// ```
     ///
     fn from_fen(fen: &str) -> Result<Chess960, FenError> {
@@ -126,10 +142,9 @@ impl VariantBuilder for Chess960 {
     ///
     /// # Example
     /// ```
-    /// # use chess_lab::core::VariantBuilder;
+    /// # use chess_lab::parsing::pgn;
     /// # use chess_lab::variants::Chess960;
-    /// let pgn = "[Variant \"Chess960\"]\n1. e4 e5 2. Nf3 Nc6";
-    /// let variant = Chess960::from_pgn(pgn).unwrap();
+    /// let variant: Chess960 = pgn!("[Variant \"Chess960\"]\n1. e4 e5 2. Nf3 Nc6");
     /// ```
     ///
     fn from_pgn(pgn: &str) -> Result<Chess960, PGNError> {
@@ -272,51 +287,51 @@ impl Variant for Chess960 {
         self.game.fen()
     }
 
-    /// Returns the piece at a given position
+    /// Returns the piece at a given Square
     ///
     /// # Arguments
-    /// * `pos` - The position to get the piece from
+    /// * `sqr` - The Square to get the piece from
     ///
     /// # Returns
-    /// The piece at the given position, if there is one
+    /// The piece at the given Square, if there is one
     ///
     /// # Example
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::Chess960;
-    /// use chess_lab::core::Position;
+    /// use chess_lab::parsing::square;
     ///
     /// let variant = Chess960::default();
-    /// let piece = variant.get_piece_at(Position::from_string("e2").unwrap());
+    /// let piece = variant.get_piece_at(square!("e2"));
     /// assert!(piece.is_some());
     /// assert_eq!(piece.unwrap().to_string(), "P");
     /// ```
     ///
-    fn get_piece_at(&self, pos: Position) -> Option<Piece> {
-        self.game.get_piece_at(pos)
+    fn get_piece_at(&self, sqr: Square) -> Option<Piece> {
+        self.game.get_piece_at(sqr)
     }
 
-    /// Returns the legal moves of a piece at a given position
+    /// Returns the legal moves of a piece at a given Square
     ///
     /// # Arguments
-    /// * `pos` - The position to get the legal moves from
+    /// * `sqr` - The Square to get the legal moves from
     ///
     /// # Returns
-    /// A vector with the legal moves of the piece at the given position
+    /// A vector with the legal moves of the piece at the given Square
     ///
     /// # Example
     /// ```
     /// # use chess_lab::core::Variant;
     /// # use chess_lab::variants::Chess960;
-    /// use chess_lab::core::Position;
+    /// use chess_lab::parsing::square;
     ///
     /// let variant = Chess960::default();
-    /// let legal_moves = variant.get_legal_moves(Position::from_string("e2").unwrap());
+    /// let legal_moves = variant.get_legal_moves(square!("e2"));
     /// assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     /// ```
     ///
-    fn get_legal_moves(&self, pos: Position) -> Vec<Move> {
-        self.game.get_legal_moves(pos)
+    fn get_legal_moves(&self, sqr: Square) -> Vec<Move> {
+        self.game.get_legal_moves(sqr)
     }
 
     /// Saves the PGN string of the [Game] to a file
@@ -532,7 +547,7 @@ impl Variant for Chess960 {
     /// let en_passant = game.get_en_passant();
     /// ```
     ///
-    fn get_en_passant(&self) -> Option<Position> {
+    fn get_en_passant(&self) -> Option<Square> {
         self.game.en_passant
     }
 
@@ -574,7 +589,10 @@ impl Variant for Chess960 {
 
 #[cfg(test)]
 mod tests {
-    use crate::core::WinReason;
+    use crate::{
+        core::WinReason,
+        parsing::{fen, pgn, square},
+    };
 
     use super::*;
 
@@ -626,16 +644,17 @@ mod tests {
     #[test]
     fn test_from_fen() {
         let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let variant = Chess960::from_fen(fen).unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         assert_eq!(variant.fen(), fen);
     }
 
     #[test]
     fn test_from_pgn() {
-        let pgn = "[Variant \"Chess960\"]\n
+        let variant: Chess960 = pgn!(
+            "[Variant \"Chess960\"]\n
             [FEN \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n
-            1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
-        let variant = Chess960::from_pgn(pgn).unwrap();
+            1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"
+        );
         assert!(variant.pgn().contains("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"));
     }
 
@@ -655,8 +674,8 @@ mod tests {
 
     #[test]
     fn test_move_piece() {
-        let mut variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let mut variant: Chess960 =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let status = variant.move_piece("e4").unwrap();
         assert_eq!(status, GameStatus::InProgress);
         assert_eq!(
@@ -667,25 +686,23 @@ mod tests {
 
     #[test]
     fn test_get_piece_at() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
-        let piece = variant.get_piece_at(Position::from_string("e2").unwrap());
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        let piece = variant.get_piece_at(square!("e2"));
         assert!(piece.is_some());
         assert_eq!(piece.unwrap().to_string(), "P");
     }
 
     #[test]
     fn test_get_legal_moves() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
-        let legal_moves = variant.get_legal_moves(Position::from_string("e2").unwrap());
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        let legal_moves = variant.get_legal_moves(square!("e2"));
         assert!(legal_moves.iter().any(|m| m.to_string() == "e4"));
     }
 
     #[test]
     fn test_undo_redo() {
-        let mut variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let mut variant: Chess960 =
+            fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         variant.move_piece("e4").unwrap();
         variant.undo();
         assert_eq!(
@@ -746,8 +763,7 @@ mod tests {
 
     #[test]
     fn test_minified_fen() {
-        let variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
+        let variant: Chess960 = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         let minified_fen = variant.get_minified_fen();
         assert_eq!(minified_fen, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
     }
@@ -778,8 +794,7 @@ mod tests {
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "KQkq");
 
-        variant =
-            Chess960::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1").unwrap();
+        variant = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
         let castling_rights = variant.get_castling_rights();
         assert_eq!(castling_rights, "-");
     }
@@ -793,10 +808,7 @@ mod tests {
         variant.move_piece("d5").unwrap();
         variant.move_piece("e5").unwrap();
         variant.move_piece("f5").unwrap();
-        assert_eq!(
-            variant.get_en_passant().unwrap(),
-            Position::new(5, 5).unwrap()
-        );
+        assert_eq!(variant.get_en_passant().unwrap(), square!("f6"));
     }
 
     #[test]

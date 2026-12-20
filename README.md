@@ -23,10 +23,19 @@ assert!(game.pgn().contains("1. e4 e5"));
 use chess_lab::core::VariantBuilder;
 use chess_lab::variants::StandardChess;
 
-let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-let game = StandardChess::from_fen(fen).unwrap();
+use chess_lab::parsing::fen;
 
-assert_eq!(game.fen(), fen);
+let game: StandardChess = fen!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+
+assert_eq!(game.fen(), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+```
+### From PGN (Compile-Time Validated)
+```rust
+use chess_lab::parsing::pgn;
+use chess_lab::variants::StandardChess;
+
+let game: StandardChess = pgn!("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6");
+assert!(game.pgn().contains("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6"));
 ```
 ### Chess960
 ```rust
@@ -50,7 +59,7 @@ assert!(game.pgn().contains("1. e4"));
 Add the following dependency to your `Cargo.toml` file:
 ```toml
 [dependencies]
-chess-lab = "0.2.1"
+chess-lab = "0.3.0"
 ```
 
 ## Project documentation
@@ -67,7 +76,7 @@ https://deepwiki.com/Santicm23/chess-lab
 - [x] Standard Chess
 - [x] Position-Based Chess
 - [x] Chess960
-- [ ] Three-Check
+- [x] Three-Check
 - [ ] Antichess
 - [ ] Horde
 - [ ] Duck Chess
@@ -77,4 +86,4 @@ https://deepwiki.com/Santicm23/chess-lab
 - [ ] Atomic
 
 ## Created by
-- [Santiago Castro Muñoz](https://santicm.com)
+- [Santiago Castro Muñoz](https://santicm.dev)

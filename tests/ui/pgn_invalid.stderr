@@ -1,0 +1,10 @@
+error: Invalid PGN:  --> 1:1
+         |
+       1 | this is not valid PGN
+         | ^---
+         |
+         = expected pgn
+ --> tests/ui/pgn_invalid.rs:4:18
+  |
+4 |     let _ = pgn!("this is not valid PGN");
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^

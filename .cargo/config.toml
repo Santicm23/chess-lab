@@ -1,0 +1,2 @@
+[alias]
+coverage = "tarpaulin --engine llvm --workspace --timeout 180 --jobs 1 --out Stdout"

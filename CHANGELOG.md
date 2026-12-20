@@ -2,6 +2,30 @@ All notable changes to this project will be documented in this file based on [Ke
 We follow the [Semantic Versioning 2.0.0](http://semver.org/) format.
 
 
+## [v0.3.0](https://github.com/Santicm23/chess-lab/releases/tag/v0.3.0) - 2026-12-18
+
+### Added
+- Added compile-time parsing macros: `square!`, `fen!`, and `pgn!`.
+- Added type inference for `fen!` and `pgn!`, supporting `&str`, `Game`, and chess variant types.
+- Added dedicated `chess-lab-parsing` and `chess-lab-macros` workspace crates.
+- Added the `ThreeCheckChess` variant, including check counters, undo/redo handling, PGN/FEN support, and loading/saving APIs.
+- Added compile-failure coverage with `trybuild` for invalid squares, FEN strings, PGN strings, and PGN `FEN` tags.
+- Added runnable rustdoc and integration examples for the macros and updated public macro documentation.
+
+### Changed
+- Renamed the chess coordinate type from `Position` to `Square` across the public API, board utilities, errors, and documentation.
+- Renamed coordinate terminology from row/column to rank/file throughout the library.
+- Replaced the in-crate Regex/Pest parsing implementations with shared parsing crates and compile-time validation.
+- Improved FEN and PGN parsing APIs, error messages, variant validation, and inferred-value construction.
+- Updated dependencies, including `rand` 0.10.1 and current proc-macro/parser tooling.
+- Expanded the README with macro-based FEN and PGN examples and Three-Check feature status.
+
+### Fixed
+- Fixed broken intra-doc links and improved documentation examples.
+- Hardened FEN field and piece-placement validation, preserving invalid input in `FenError`.
+- Fixed PGN variant errors to describe both the parsed and expected variant names.
+- Added compile-time reporting for malformed macro literals instead of deferring failures to runtime.
+
 ## [v0.2.1](https://github.com/Santicm23/chess-lab/releases/tag/v0.2.1) - 2026-05-02
 
 ### Added

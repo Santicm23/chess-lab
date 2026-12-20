@@ -1,0 +1,5 @@
+error: Invalid rank in square: '9'. Expected 1-8.
+ --> tests/ui/square_invalid.rs:2:41
+  |
+2 |     let _ = chess_lab::parsing::square!("e9");
+  |                                         ^^^^
